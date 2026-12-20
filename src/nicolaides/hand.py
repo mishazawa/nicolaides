@@ -16,6 +16,8 @@ Style keys (`[line]`, `[line.blind]`) and how they map to the prototypes:
   prototypes: brushonly used a fixed `gain = 0.14` with no detail (landmarks default to 0.3,
   so brush-manga's `steer = 0.14` gives 0.14), and oneline2 used `gain = detail` directly
   (blind-contour's `steer = 0.30` gives gain 0.3 at detail 0.3, 0.9 at detail 0.9).
+  Detail below `MIN_STEER_DETAIL` steers as if it were that, so a detail-0 landmark is
+  still reached.
   On top of that the pen steers harder when close to the landmark (`0.6 * min(1, 6*step/d)^2`),
   so it does not orbit a landmark it is about to reach.
 - `curvature_noise`: sd of the random change of curvature per step.
@@ -54,6 +56,8 @@ CLOSE_RANGE = 6.0  # "close" = within this many steps
 ARRIVE = 2.2  # a landmark is reached within ARRIVE steps (brushonly)
 FINE_ARRIVE = 1.2  # ... or FINE_ARRIVE steps on fine points (oneline2)
 MAX_STEPS_PER_LANDMARK = 4000
+BUDGET_SLACK = 12  # extra steps per landmark (see step_budget)
+MIN_STEER_DETAIL = 0.1  # detail 0 would mean no steering at all
 
 
 def hand_path(
@@ -99,8 +103,8 @@ def hand_path(
         fine = target.detail >= FINE_DETAIL
         stride = step * line.blind.detail_step_factor if fine else step
         arrive = step * (FINE_ARRIVE if fine else ARRIVE)
-        gain = steer * target.detail / DEFAULT_DETAIL
-        for _ in range(MAX_STEPS_PER_LANDMARK):
+        gain = steer * max(target.detail, MIN_STEER_DETAIL) / DEFAULT_DETAIL
+        for _ in range(step_budget(position, target, stride, max_turn)):
             distance = math.dist(position, (target.x, target.y))
             if distance < arrive:
                 break
@@ -120,6 +124,18 @@ def hand_path(
         position = (position[0] + step * math.cos(heading), position[1] + step * math.sin(heading))
         points.append(position)
     return points
+
+
+def step_budget(position: Point, target: Landmark, stride: float, max_turn: float) -> int:
+    """How many steps the hand spends on one landmark before it gives up and moves on.
+
+    Enough to cover twice the distance plus a full turn around; a pen that circles a
+    landmark it keeps missing (landmarks closer together than the arrival radius plus the
+    landmark error) stops after that instead of drawing loops.
+    """
+    distance = math.dist(position, (target.x, target.y))
+    full_turn = 2 * math.pi / max(max_turn, 0.05)
+    return min(MAX_STEPS_PER_LANDMARK, int(2 * distance / stride + full_turn + BUDGET_SLACK))
 
 
 def aimed_targets(

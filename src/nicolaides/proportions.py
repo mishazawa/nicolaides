@@ -34,8 +34,8 @@ def transform_routes(routes: Sequence[Route], props: Proportions) -> tuple[Route
     """The routes with the style's proportions applied per part (see module docstring)."""
     head_center = center_of([r for r in routes if r.part == "head"] or [r for r in routes if r.part == "eye"])
     body_anchor = top_center_of([r for r in routes if r.part == "body"])
-    head = head_transform(head_center, props) if head_center else identity
-    body = body_transform(body_anchor, props) if body_anchor else identity
+    head = head_transform(head_center, props) if head_center and not neutral_head(props) else identity
+    body = body_transform(body_anchor, props) if body_anchor and props.body_scale != (1.0, 1.0) else identity
 
     result = []
     for route in routes:
@@ -45,14 +45,18 @@ def transform_routes(routes: Sequence[Route], props: Proportions) -> tuple[Route
             moved = map_route(route, body)
         else:
             moved = route
-        if route.part == "limb":
-            moved = stretch_down(moved, 1.0, props.limb_length)
-        if route.side == "right" and route.part == "eye":
+        if route.part == "limb" and props.limb_length != 1.0:
+            moved = stretch_down(moved, 0.0, props.limb_length)
+        if route.side == "right" and route.part == "eye" and props.eye_size_ratio != 1.0:
             moved = scale_about_center(moved, props.eye_size_ratio)
-        elif route.side == "right" and route.part is not None:
+        elif route.side == "right" and route.part not in (None, "eye") and props.asymmetry != 0.0:
             moved = stretch_down(moved, LEAN_PER_ASYMMETRY * props.asymmetry, 1 + props.asymmetry)
         result.append(moved)
     return tuple(result)
+
+
+def neutral_head(props: Proportions) -> bool:
+    return props.head_scale == 1.0 and props.head_tilt == 0.0 and props.head_lift == 0.0
 
 
 def identity(point: Point) -> Point:

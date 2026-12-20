@@ -44,6 +44,7 @@ SHADOW_SCRIBBLE_HAND = dict(step=3.0, steer=0.1, noise=0.012, blind=False)
 SHADOW_SCRIBBLE_WIDTH = (0.35, 0.7)  # × nib.base_width
 SHADOW_ROW_FACTOR = 0.6  # scribble shadow rows are scribble_spacing × this apart
 SHADOW_ZIGZAG_DETAIL = 0.25
+SHADOW_ROW_LANDMARK_GAP = 60.0  # px between landmarks of a scribble shadow row
 SHADOW_PINCH = 0.15  # outer rows are shorter by up to this fraction of the length at each end
 
 
@@ -148,20 +149,23 @@ def whiteout(
     rng: random.Random,
     *,
     inset: float = 2.5,
-    width: float = 7.0,
+    width: float | None = None,
 ) -> list[InkPath]:
     """White strokes over the inside of a silhouette, so what is behind it doesn't show.
 
     `contours` are the subject's outline paths (any number, open or closed, e.g. hand paths of
     its routes). Every `occlusion.whiteout_row` px a white stroke runs between the leftmost and
-    rightmost contour points near that row, `inset` px inside them. Nothing when
+    rightmost contour points near that row, `inset` px inside them (negative = outside).
+    Strokes are `width` px wide, default 2 × row (brushonly: row 3.5, width 7), so rows
+    overlap. Contours should be exact edge paths (`edge_path`), not inked lines. Nothing when
     `occlusion.mode` is not "whiteout".
     """
     points = [p for contour in contours for p in contour]
     if occlusion.mode != "whiteout" or len(points) < 2:
         return []
     row = occlusion.whiteout_row
-    nib = Nib(kind="taper", base_width=width, end_taper=(0.02, 0.02))
+    stroke_width = 2 * row if width is None else width
+    nib = Nib(kind="taper", base_width=stroke_width, end_taper=(0.02, 0.02))
     ys = [p[1] for p in points]
     paths: list[InkPath] = []
     y = min(ys) + 2
@@ -205,7 +209,7 @@ def shadow_marks(
         return ink_line(points, nib, pressure, color, rng)
     paths: list[InkPath] = []
     for offset in row_offsets(width, fills.scribble_spacing * SHADOW_ROW_FACTOR):
-        row = band_row(center, offset + rng.uniform(-1, 1), width, rng)
+        row = sparse(band_row(center, offset + rng.uniform(-1, 1), width, rng), SHADOW_ROW_LANDMARK_GAP)
         stroke_width = nib.base_width * rng.uniform(*SHADOW_SCRIBBLE_WIDTH)
         points = hand_path(landmarks_from_points(row), line, rng, **SHADOW_SCRIBBLE_HAND)
         paths += ink_line(points, nib, pressure, color, rng, width=stroke_width, opacity=0.85)
@@ -266,6 +270,19 @@ def resample(points: Sequence[Point], spacing: float) -> list[Point]:
             out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
             travelled -= spacing
     return out
+
+
+def sparse(points: Sequence[Point], gap: float) -> list[Point]:
+    """The first and last point plus points about `gap` px apart in between: few landmarks,
+    so the hand draws one smooth stroke instead of fussing over every sample."""
+    if len(points) < 3:
+        return list(points)
+    kept = [points[0]]
+    for point in points[1:-1]:
+        if math.dist(kept[-1], point) >= gap and math.dist(point, points[-1]) >= gap / 2:
+            kept.append(point)
+    kept.append(points[-1])
+    return kept
 
 
 def row_spans(contour: Sequence[Point], y: float) -> list[tuple[float, float]]:
