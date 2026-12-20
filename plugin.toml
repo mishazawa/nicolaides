@@ -1,0 +1,49 @@
+# A reminiscor-director plugin: Nicolaïdes draws a scene by a simulated hand.
+# The whole repo is the plugin folder, so one commit is one version:
+#   reminiscor-director plugin add mishazawa/nicolaides
+# Contract: README of reminiscor-vr/reminiscor-director-contrib, "Making a plugin".
+
+[plugin]
+name = "nicolaides"
+description = "Line drawings made by a simulated hand: a scene TOML and a style in, a PNG out. No AI, free"
+run = "uv"
+entry = "nicolaides-director"          # [project.scripts] in pyproject.toml -> nicolaides.director_plugin:main
+
+[plugin.meta]
+license = "MIT"
+homepage = "https://github.com/mishazawa/nicolaides"
+
+[requires]
+plugin_api = 1
+systems = ["mac-arm64", "linux-x64", "windows-x64"]
+ram_gb = 1
+gpu = "none"
+disk_gb = 0.3
+
+[[commands]]
+name = "draw"
+description = "Draw a scene TOML in a style into a PNG (and its SVG): a character, a panel with bubbles and lettering"
+takes = { scene = "file:toml", style = "text?", style_file = "file:toml?", seed = "number?" }
+returns = { image = "file:image", svg = "file:svg?" }
+
+[[config]]
+name = "default_style"
+label = "Style when none is given"
+type = "choice"
+choices = ["blind-contour", "brush-manga"]
+default = "brush-manga"
+description = "used when neither the scene nor the run names a style"
+
+[[config]]
+name = "write_svg"
+label = "Also keep the SVG"
+type = "bool"
+default = false
+description = "adds the vector file next to the PNG as a project document"
+
+[[config]]
+name = "chrome_bin"
+label = "Chrome or Chromium for PNG export"
+type = "text"
+default = ""
+description = "rarely needed (PNG export uses the bundled resvg-py); a Chrome/Chromium binary for the Playwright fallback"

@@ -51,8 +51,7 @@ change_chance = 1.0        # small random change every step
 smoothing = 0.04
 
 [continuity]
-mode = "free"
-lift_between_subjects = true
+mode = "free"            # no subjects_order: subjects are drawn in file order
 
 [lettering]
 mode = "normal"

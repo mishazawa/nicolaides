@@ -8,11 +8,19 @@ Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML 
 Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
 for the idea and the style format.
 
-**Status:** the engine is not written yet. The repo holds `styles/*.toml` (the knob spec),
-`docs/dog-one-line.png` (reference picture) and `prototypes/` (throwaway experiments).
-Sections below marked *(target)* describe the agreed design; update them once the code exists.
+**Status:** the engine works end to end: `examples/dog.toml` renders in both built-in styles
+(`docs/examples/*.png`). Built-in styles live in `src/nicolaides/styles/*.toml` (the knob spec;
+the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene format is in
+`src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the prototype's reference
+picture and `prototypes/` holds throwaway experiments.
 
-## Commands *(target)*
+Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, solid blacks,
+line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
+chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
+`fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+one entry point the CLI, MCP server and director plugin call.
+
+## Commands
 
 Python ≥ 3.11, managed with `uv`, tests with pytest.
 
@@ -22,7 +30,11 @@ uv run pytest                             # all tests
 uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
-uv run nicolaides check styles/blind-contour.toml
+uv run nicolaides check src/nicolaides/styles/blind-contour.toml
+uv run nicolaides-mcp                     # MCP server on stdio (tools: list_styles, get_style,
+                                          #   scene_format, render_scene)
+echo '{"inputs": {"scene": "/abs/scene.toml"}, "config": {}, "out_dir": "/tmp/o"}' \
+  | uv run nicolaides-director draw       # the reminiscor-director plugin entry point
 ```
 
 Prototypes (reference only):
@@ -57,31 +69,88 @@ Goal: a human opens any file and edits it without learning a framework.
 5. **Ink is emitted as filled polygons in chunks of ~70 points with overlap** (see `chisel`
    in `oneline2.py`); a single polygon leaves holes where the line crosses itself.
 
-## Design decisions *(target)*
+## Design decisions
 
 - **Core has no heavy dependencies** (stdlib `tomllib`, `random`, `math`). Code and docs in English.
-- **PNG export:** `resvg` CLI if on PATH, else Playwright Chromium (`CHROME_BIN`), else a clear
-  error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
+- **PNG export** (`png.py`): the `resvg-py` package (a regular dependency, wheels for every
+  platform, so a plain install renders PNG; checked against Chromium on the prototype SVGs),
+  else the `resvg` CLI on PATH, else Playwright Chromium (`chrome_bin` / `CHROME_BIN`), else a
+  clear error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
+  The core stays stdlib-only: only `png.py` imports `resvg_py`, only `mcp_server.py` imports `mcp`.
 - **Styles:** built-ins ship inside the package; `--style` also accepts a path. Key names are
-  exactly those in `styles/*.toml`, and every key must actually affect the render. If you
+  exactly those in `src/nicolaides/styles/*.toml` (schema: `style_types.py`), and every key must actually affect the render. If you
   change what a key means, update README.
 - **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
-- **SVG output** carries `data-subject` and `data-lines` per subject (tests use these to check
-  one-line-per-subject).
+- **SVG output** carries `data-subject`, `data-kind` and `data-lines` per subject (tests use
+  these to check one-line-per-subject), after a `background` group (the id is reserved).
+  `data-lines` = pen-down ink strokes of the line work; white-out, shine, solid-black
+  scribbles and bubble lettering are not counted; a text subject counts its letter strokes.
+- **Within a subject:** white-out, then solid blacks (scribble + shine), then the line work,
+  then lettering. Blacks and white-out use the paths the hand actually drew for the routes.
+- **`occlusion.skip_hidden_lines = false`:** all white-outs go right after the background, so
+  subjects hide the background but overlapping subjects show through each other.
+- **`continuity.mode = "free"`:** each route is a stroke and the pen also lifts at hairpin
+  turns (> 125°), so one-line scenes (legs drawn down and up) also work for brush styles.
+- **Every enum value in the style spec is implemented in v1**, through the hand (rule 1):
+  - `nib.kind = "round"`: width = `base_width` × pressure, no angle term.
+  - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
+    tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
+  - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and
+    travels between subjects in draw order. Lettering stays legible: glyph landmarks are
+    sighted (no drift, slow careful steps), letters are written with an even touch at
+    `lettering.width`, and the travel between glyph strokes is a light hairline. The line has
+    its own RNG (`"{seed}:one_line"`), so there an edit changes the whole line.
+- **Draw order comes from the style:** `continuity.subjects_order` lists scene `kind`s
+  (`frame, bubble, text, drawing, shadow`); subjects are sorted by it, file order within a
+  kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
+  also overlap order (later is on top).
 
-### Scene format *(target)*
+### Scene format (full reference for agents: `src/nicolaides/docs/scene-format.md`)
 
 - Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
-- `[[subjects]]` drawn in file order; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
-- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb`),
+  `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
+  (which is only the default); `output.scale` still comes from the style. Background is set by
+  the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
+- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
+- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
   `side`; helpers `spiral`, `zigzag`.
   `fills = [{kind = "scribble", between = [route_a, route_b]}]`; skipped when `fills.solid_black = "none"`.
 - `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
 - `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
-  `body` from its top center, `limb` stretched in y, and `side = "right"` gets `1 + asymmetry`.
+  `body` from its top center, `limb` stretched in y by `limb_length`, and `side = "right"` gets
+  `1 + asymmetry`. `eye` moves with the head; the `side = "right"` eye is also scaled about its
+  own center by `eye_size_ratio`.
+- `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
+  pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
+  `follows = "<drawing id>"` moves and stretches it with that drawing's feet as the style's
+  proportions move them (a smaller body lifts the feet), so one scene works in every style.
 - Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
   uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
+
+## reminiscor-director plugin
+
+The repo root is also a [reminiscor-director](https://github.com/reminiscor-vr/reminiscor-director-contrib)
+plugin: `plugin.toml` + `INSTRUCTIONS.md` (for Claude in the director). Installed with
+`reminiscor-director plugin add mishazawa/nicolaides`; the director copies the repo, runs
+`uv sync` and calls `uv run --project <repo> --no-sync nicolaides-director draw`. Its PNG
+becomes an image (reference) of the project and shows on the Canvas.
+
+What the engine must provide for it:
+- `pyproject.toml`: `[project.scripts] nicolaides-director = "nicolaides.director_plugin:main"`.
+- `src/nicolaides/director_plugin.py`, an edge module (side effects allowed), plugin API 1:
+  - stdin: one JSON `{"api", "plugin", "command": "draw", "inputs": {scene, style?, style_file?, seed?},
+    "config": {default_style, write_svg, chrome_bin}, "out_dir"}`; file inputs are absolute paths.
+  - style: `inputs.style_file` > `inputs.style` > scene `style` > `config.default_style`.
+    Seed: `inputs.seed` (a float from JSON, cast to int) > scene `seed`.
+  - write `drawing.png` (and `drawing.svg` when `write_svg`) into `out_dir`.
+  - stdout, **last line only**, one JSON: `{"outputs": {"image": "drawing.png", "svg": "drawing.svg"?},
+    "note": "<style, seed, subjects drawn>"}`. Nothing else on stdout (log to stderr).
+  - errors (bad scene key, unknown glyph, no PNG backend): print `{"error": "<the engine's message>"}`
+    and exit 1. The message reaches Claude, so keep the engine's place + suggestion text.
+  - PNG backend: `config.chrome_bin` counts as `CHROME_BIN` when set.
+- Keep `plugin.toml` `[[commands]]`/`[[config]]` and `INSTRUCTIONS.md` in step with the CLI
+  and scene format when they change.
 
 ## Porting from prototypes
 
