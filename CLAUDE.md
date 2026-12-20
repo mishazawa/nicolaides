@@ -32,6 +32,19 @@ cd prototypes && python3 oneline2.py out/
 CHROME_BIN=/path/to/chrome python3 render.py out/   # svg -> 2x png via Playwright
 ```
 
+## Code style: moderate functional
+
+Goal: a human opens any file and edits it without learning a framework.
+- Data is plain values described by types (dataclasses, typed dicts): a scene, a style, a stroke.
+- Logic is pure functions: input in, new value out, e.g. `draw_stroke(landmarks, style, rng) -> Stroke`.
+  Never mutate inputs; return new values. Randomness comes in as an explicit seeded argument
+  (see per-subject RNG below), never a module-level RNG, so the same input gives the same drawing.
+- Side effects live at the edges: reading TOML and scene files, writing SVG/PNG, the CLI.
+- Modules and closures carry behaviour; a class only where a library requires one.
+- One concept per file, small functions with descriptive names.
+- Readable beats clever: prefer a plain loop to a chained one-liner that takes effort to follow.
+- Type hints everywhere; `Any` only at boundaries such as file loading, narrowed right there.
+
 ## Hard rules (the reasons are in prototypes/README.md)
 
 1. **One way to make a line: the hand.** No ellipses, Béziers, `rect`, mirrored copies or
@@ -93,3 +106,12 @@ Port, don't reinvent — these algorithms were validated on rendered images:
   resembles the `brushonly.py` output (black scribbled ears with shine strokes, wind-line
   background, nothing shows through).
 - Small commits, tests green.
+
+## Git workflow
+
+- `main` is the release branch. Nothing is committed or pushed to it directly.
+- `develop` is the main working branch. All work starts from it.
+- Features: make a branch from `develop`, then open a pull request **into `develop`** (not into `main`).
+- Releases: open a pull request from `develop` **into `main`**.
+- When opening a PR, always set the base explicitly: `gh pr create --base develop` for features,
+  `--base main` only for a release.
