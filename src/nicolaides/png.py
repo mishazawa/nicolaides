@@ -2,8 +2,10 @@
 cairosvg can't render, so only renderers that do are used, first available wins:
 
 1. `resvg_py` (the `resvg-py` package, a regular dependency: wheels for every platform).
+   Checked against Chromium on the prototype SVGs: same filters, same look.
 2. the `resvg` CLI on PATH.
-3. Playwright Chromium, if `playwright` is importable (`CHROME_BIN` picks the executable).
+3. Playwright Chromium, if `playwright` is importable; `chrome_bin` (or the `CHROME_BIN`
+   environment variable) picks the Chrome executable.
 """
 
 import importlib.util
@@ -15,7 +17,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-Renderer = Callable[[str, float], bytes]
+Renderer = Callable[[str, float, str | None], bytes]
 
 
 class PngBackendError(RuntimeError):
@@ -31,14 +33,17 @@ NO_BACKEND_MESSAGE = (
 )
 
 
-def svg_to_png(svg: str, scale: float) -> bytes:
-    """PNG bytes of `svg` rendered at `scale` x its size, with the first available renderer."""
+def svg_to_png(svg: str, scale: float, *, chrome_bin: str | None = None) -> bytes:
+    """PNG bytes of `svg` rendered at `scale` x its size, with the first available renderer.
+
+    chrome_bin: a Chrome/Chromium executable for the Playwright backend (default: CHROME_BIN).
+    """
     backend = pick_backend()
     if backend is None:
         raise PngBackendError(NO_BACKEND_MESSAGE)
     name, render = backend
     try:
-        return render(svg, scale)
+        return render(svg, scale, chrome_bin or None)
     except PngBackendError:
         raise
     except Exception as exc:  # a renderer's own failure; name it
@@ -68,7 +73,7 @@ def has_resvg_py() -> bool:
     return importlib.util.find_spec("resvg_py") is not None
 
 
-def render_with_resvg_py(svg: str, scale: float) -> bytes:
+def render_with_resvg_py(svg: str, scale: float, chrome_bin: str | None) -> bytes:
     import resvg_py
 
     return bytes(resvg_py.svg_to_bytes(svg_string=svg, zoom=scale))
@@ -78,7 +83,7 @@ def has_resvg_cli() -> bool:
     return shutil.which("resvg") is not None
 
 
-def render_with_resvg_cli(svg: str, scale: float) -> bytes:
+def render_with_resvg_cli(svg: str, scale: float, chrome_bin: str | None) -> bytes:
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "in.svg"
         target = Path(folder) / "out.png"
@@ -94,11 +99,11 @@ def has_playwright() -> bool:
     return importlib.util.find_spec("playwright") is not None
 
 
-def render_with_playwright(svg: str, scale: float) -> bytes:
+def render_with_playwright(svg: str, scale: float, chrome_bin: str | None) -> bytes:
     from playwright.sync_api import sync_playwright
 
     width, height = svg_size(svg)
-    executable = os.environ.get("CHROME_BIN") or None
+    executable = chrome_bin or os.environ.get("CHROME_BIN") or None
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=executable, args=["--no-sandbox"])
         try:

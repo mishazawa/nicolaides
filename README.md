@@ -13,9 +13,10 @@ The name comes from Kimon Nicolaïdes (*The Natural Way to Draw*) and his blind-
 exercises: you draw without looking at the paper, the pen never leaves it, and the
 proportions drift.
 
-> **Status: design stage.** The engine isn't written yet. For now the repo holds the style
-> format, two styles taken from the first experiments, and the throwaway
-> [prototypes](prototypes/) those styles came from.
+> **Status: early.** The style and scene formats, the CLI, the MCP server and the
+> reminiscor-director plugin work end to end; the hand that draws the strokes is still being
+> ported from the throwaway [prototypes](prototypes/), so for now subjects come out as plain
+> thin lines.
 
 ## Idea
 
@@ -25,6 +26,56 @@ proportions drift.
   One scene can be rendered in any style.
 - **Scenes come from a prompt.** The agent turns "a dog waiting in the wind, saying
   *still here*" into subjects and landmarks. The engine then draws them by hand.
+
+## Install
+
+Needs [uv](https://docs.astral.sh/uv/). PNG export is built in (`resvg-py`); nothing else to install.
+
+```bash
+uv tool install git+https://github.com/mishazawa/nicolaides
+```
+
+### Command line
+
+```bash
+nicolaides styles                                   # list built-in styles
+nicolaides style brush-manga                        # a style's prompt text and its TOML
+nicolaides scene-format                             # the scene format reference
+nicolaides check my-scene.toml                      # validate a scene or a style file
+nicolaides render my-scene.toml --style brush-manga --seed 7 -o out.png
+nicolaides render my-scene.toml --set line.blind.drift=2.0 --set background.kind=none
+```
+
+`render` writes `out.png` and, when the style's `output.formats` has `svg`, `out.svg` next
+to it. `--style` takes a built-in id or a path to a style `.toml`; without it the scene's
+`style` is used. `--set KEY=VALUE` overrides a style key (the value is a TOML literal).
+
+### MCP server (Claude draws)
+
+The `nicolaides-mcp` server (stdio) gives an agent the tools `list_styles`, `get_style`,
+`scene_format` and `render_scene`, which returns the picture so the agent can look at it and
+fix the scene.
+
+Claude Code:
+
+```bash
+claude mcp add nicolaides -- uvx --from git+https://github.com/mishazawa/nicolaides nicolaides-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "nicolaides": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/mishazawa/nicolaides", "nicolaides-mcp"]
+    }
+  }
+}
+```
+
+If Claude Desktop can't find `uvx`, put its full path in `command` (`which uvx`).
 
 ## Style format
 

@@ -25,6 +25,10 @@ uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
 uv run nicolaides check src/nicolaides/styles/blind-contour.toml
+uv run nicolaides-mcp                     # MCP server on stdio (tools: list_styles, get_style,
+                                          #   scene_format, render_scene)
+echo '{"inputs": {"scene": "/abs/scene.toml"}, "config": {}, "out_dir": "/tmp/o"}' \
+  | uv run nicolaides-director draw       # the reminiscor-director plugin entry point
 ```
 
 Prototypes (reference only):
@@ -62,8 +66,11 @@ Goal: a human opens any file and edits it without learning a framework.
 ## Design decisions *(target)*
 
 - **Core has no heavy dependencies** (stdlib `tomllib`, `random`, `math`). Code and docs in English.
-- **PNG export:** `resvg` CLI if on PATH, else Playwright Chromium (`CHROME_BIN`), else a clear
-  error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
+- **PNG export** (`png.py`): the `resvg-py` package (a regular dependency, wheels for every
+  platform, so a plain install renders PNG; checked against Chromium on the prototype SVGs),
+  else the `resvg` CLI on PATH, else Playwright Chromium (`chrome_bin` / `CHROME_BIN`), else a
+  clear error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
+  The core stays stdlib-only: only `png.py` imports `resvg_py`, only `mcp_server.py` imports `mcp`.
 - **Styles:** built-ins ship inside the package; `--style` also accepts a path. Key names are
   exactly those in `src/nicolaides/styles/*.toml` (schema: `style_types.py`), and every key must actually affect the render. If you
   change what a key means, update README.
@@ -103,7 +110,7 @@ Goal: a human opens any file and edits it without learning a framework.
 - Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
   uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
 
-## reminiscor-director plugin *(target)*
+## reminiscor-director plugin
 
 The repo root is also a [reminiscor-director](https://github.com/reminiscor-vr/reminiscor-director-contrib)
 plugin: `plugin.toml` + `INSTRUCTIONS.md` (for Claude in the director). Installed with

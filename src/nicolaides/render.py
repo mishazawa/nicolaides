@@ -35,12 +35,15 @@ def render(
     seed: int | None = None,
     overrides: dict[str, Any] | None = None,
     png_scale: float | None = None,
+    chrome_bin: str | None = None,
 ) -> RenderResult:
     """Render a scene.
 
     Style: the `style` argument, else the scene's `style`, else an error. Seed: the `seed`
     argument, else the scene's. Overrides: the scene's `[overrides]`, then `overrides` on top.
     PNG only when the style's `output.formats` has "png"; `png_scale` defaults to `output.scale`.
+    A missing PNG renderer is not raised: `png` is None and `png_error` says why.
+    `chrome_bin` is passed to the Playwright PNG backend (see png.py).
     """
     used_style = resolve_style(scene, style, overrides)
     used_seed = scene.seed if seed is None else seed
@@ -52,7 +55,7 @@ def render(
     png_error: str | None = None
     if "png" in used_style.output.formats:
         try:
-            png = svg_to_png(svg, scale)
+            png = svg_to_png(svg, scale, chrome_bin=chrome_bin)
         except PngBackendError as exc:
             png_error = str(exc)
     return RenderResult(

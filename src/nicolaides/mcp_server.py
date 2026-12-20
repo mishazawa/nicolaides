@@ -9,7 +9,7 @@ from typing import Any
 
 from mcp.server.mcpserver import Image, MCPServer
 
-from .errors import SceneError, StyleError
+from .errors import StyleError
 from .png import PngBackendError, svg_to_png
 from .render import RenderResult, render, summary
 from .scene import parse_scene, scene_format_doc
@@ -89,16 +89,20 @@ def render_scene(
     """
     try:
         scene = parse_scene(scene_toml, "scene")
+        used_seed = None if seed is None else int(seed)
         result = render(
-            scene, style=style, seed=seed, overrides=overrides, png_scale=PREVIEW_SCALE
+            scene, style=style, seed=used_seed, overrides=overrides, png_scale=PREVIEW_SCALE
         )
-    except (SceneError, StyleError) as exc:
+    except ValueError as exc:  # SceneError, StyleError, an unknown glyph: the engine's message
         return [f"Error: {exc}"]
     except Exception as exc:  # an engine failure must come back as text, not a crash
         return [f"Error while drawing: {type(exc).__name__}: {exc}"]
     report = summary(result)
     if save_to:
-        report += "\n" + save_files(result, save_to)
+        try:
+            report += "\n" + save_files(result, save_to)
+        except OSError as exc:
+            report += f"\nnot saved: {exc}"
     if result.png is None:
         return [f"{report}\n\nSVG:\n{result.svg}"]
     return [Image(data=result.png, format="png"), report]

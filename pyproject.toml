@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 nicolaides = "nicolaides.cli:main"
 nicolaides-mcp = "nicolaides.mcp_server:main"
+nicolaides-director = "nicolaides.director_plugin:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
