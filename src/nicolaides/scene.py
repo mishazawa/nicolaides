@@ -3,6 +3,7 @@
 The format is documented in src/nicolaides/docs/scene-format.md.
 """
 
+import difflib
 import tomllib
 from importlib import resources
 from pathlib import Path
@@ -10,12 +11,13 @@ from typing import Any
 
 from .errors import SceneError, StyleError
 from .scene_subjects import SUBJECT_PARSERS, check_unique
-from .scene_types import Box, Frame, Scene, Subject
+from .scene_types import Box, Drawing, Frame, Scene, Shadow, Subject
 from .scene_values import as_choice, as_int, as_list, as_string, as_table, check_keys
 from .style import apply_overrides, flatten_overrides
 from .style_types import SCENE_KINDS, Style
 
 HEADER_KEYS = ("style", "seed", "canvas", "overrides", "subjects")
+RESERVED_ID = "background"  # the SVG group of the style's background marks
 FRAME_MARGIN = 42.0  # px between the canvas edge and a frame without a box
 
 
@@ -50,7 +52,18 @@ def scene_from_table(data: dict[str, Any]) -> Scene:
         raise SceneError("subjects: a scene needs at least one subject")
     subjects = tuple(parse_subject(raw, i) for i, raw in enumerate(raw_subjects))
     check_unique([s.id for s in subjects], "subjects")
+    check_follows(subjects)
     return Scene(subjects=subjects, style=style, seed=seed, canvas=canvas, overrides=overrides)
+
+
+def check_follows(subjects: tuple[Subject, ...]) -> None:
+    """A shadow's `follows` must name a drawing of the scene."""
+    drawings = [s.id for s in subjects if isinstance(s, Drawing)]
+    for subject in subjects:
+        if isinstance(subject, Shadow) and subject.follows is not None and subject.follows not in drawings:
+            hint = difflib.get_close_matches(subject.follows, drawings, n=1)
+            suggestion = f'; did you mean "{hint[0]}"?' if hint else f"; drawings: {', '.join(drawings) or 'none'}"
+            raise SceneError(f'subjects "{subject.id}".follows: no drawing "{subject.follows}"{suggestion}')
 
 
 def parse_canvas(value: Any) -> tuple[int, int] | None:
@@ -87,6 +100,8 @@ def parse_subject(value: Any, index: int) -> Subject:
     subject_id = as_string(table["id"], f"{path}.id")
     if not subject_id:
         raise SceneError(f"{path}.id: must not be empty")
+    if subject_id == RESERVED_ID:
+        raise SceneError(f'{path}.id: "{RESERVED_ID}" is reserved for the style\'s background; pick another id')
     path = f'{path} "{subject_id}"'
     kind = as_choice(table["kind"], SCENE_KINDS, f"{path}.kind")
     return SUBJECT_PARSERS[kind](table, path)

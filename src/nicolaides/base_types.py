@@ -27,8 +27,11 @@ class InkPath:
 class SubjectInk:
     """Everything drawn for one subject, in draw order.
 
-    `lines` is the number of pen-down strokes (written to SVG as `data-lines`); with
-    `continuity.mode = "one_line_per_subject"` it is 1 for every subject except text.
+    `lines` (SVG `data-lines`) is the number of pen-down ink strokes of the subject's line
+    work; white strokes, solid-black scribbles and bubble lettering are not counted, a text
+    subject counts its letter strokes (see compose.py). With `continuity.mode =
+    "one_line_per_subject"` it is 1 for every subject except text. The background group
+    (id and kind `background`) has 0.
     """
 
     id: str

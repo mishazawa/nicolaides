@@ -189,24 +189,31 @@ def shadow_marks(
     color: str,
     line: Line,
     rng: random.Random,
+    *,
+    one_line: bool = False,
 ) -> list[InkPath]:
     """A cast shadow: the band of `width` px around the center line `landmarks`.
 
     `fills.shadow = "zigzag"`: one hand route swinging back and forth along the band, rows
     `fills.scribble_spacing` apart (oneline2's dog shadow); it is one pen line, drawn with the
     style's own hand (blind drift included). `"scribble"`: separate thin strokes, one per row,
-    rows `scribble_spacing × 0.6` apart (brushonly's ground shadow). `"none"`: nothing.
-    Outer rows are shorter, so the shadow is lens-shaped.
+    rows `scribble_spacing × 0.6` apart (brushonly's ground shadow); with `one_line` (the
+    one-line continuity modes) the rows are joined into one thin back-and-forth line instead.
+    `"none"`: nothing. Outer rows are shorter, so the shadow is lens-shaped.
     """
     if fills.shadow == "none" or len(landmarks) < 2:
         return []
+    if fills.shadow == "zigzag":
+        points = hand_path(shadow_route(landmarks, width, fills, rng), line, rng)
+        return ink_line(points, nib, pressure, color, rng)
+    if one_line:
+        route = shadow_route(landmarks, width, fills, rng)
+        points = hand_path(route, line, rng, **SHADOW_SCRIBBLE_HAND)
+        stroke_width = nib.base_width * sum(SHADOW_SCRIBBLE_WIDTH) / 2
+        return ink_line(points, nib, pressure, color, rng, width=stroke_width, opacity=0.85)
     center = resample([(m.x, m.y) for m in landmarks], 6.0)
     if len(center) < 2:
         return []
-    if fills.shadow == "zigzag":
-        route = zigzag_route(center, width, fills.scribble_spacing)
-        points = hand_path(route, line, rng)
-        return ink_line(points, nib, pressure, color, rng)
     paths: list[InkPath] = []
     for offset in row_offsets(width, fills.scribble_spacing * SHADOW_ROW_FACTOR):
         row = sparse(band_row(center, offset + rng.uniform(-1, 1), width, rng), SHADOW_ROW_LANDMARK_GAP)
@@ -214,6 +221,25 @@ def shadow_marks(
         points = hand_path(landmarks_from_points(row), line, rng, **SHADOW_SCRIBBLE_HAND)
         paths += ink_line(points, nib, pressure, color, rng, width=stroke_width, opacity=0.85)
     return paths
+
+
+def shadow_route(
+    landmarks: Sequence[Landmark], width: float, fills: Fills, rng: random.Random
+) -> list[Landmark]:
+    """The shadow as one landmark route: the zigzag, or (scribble) every row in turn,
+    back and forth. Empty when `fills.shadow = "none"`."""
+    if fills.shadow == "none" or len(landmarks) < 2:
+        return []
+    center = resample([(m.x, m.y) for m in landmarks], 6.0)
+    if len(center) < 2:
+        return []
+    if fills.shadow == "zigzag":
+        return zigzag_route(center, width, fills.scribble_spacing)
+    marks: list[Landmark] = []
+    for k, offset in enumerate(row_offsets(width, fills.scribble_spacing * SHADOW_ROW_FACTOR)):
+        row = sparse(band_row(center, offset + rng.uniform(-1, 1), width, rng), SHADOW_ROW_LANDMARK_GAP)
+        marks += landmarks_from_points(row if k % 2 == 0 else row[::-1], SHADOW_ZIGZAG_DETAIL)
+    return marks
 
 
 def zigzag_route(center: Sequence[Point], width: float, spacing: float) -> list[Landmark]:

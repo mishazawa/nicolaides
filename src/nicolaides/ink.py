@@ -51,17 +51,87 @@ def ink_line(
     """
     if len(points) < 2:
         return []
+    half_widths = line_half_widths(points, nib, pressure, rng, width=width, end_taper=end_taper)
+    return chunked_polygons(points, half_widths, color, opacity)
+
+
+def ink_segments(
+    segments: Sequence[Sequence[Point]],
+    nib: Nib,
+    pressure: Pressure,
+    color: str,
+    rng: random.Random,
+    *,
+    width: float | None = None,
+    weights: Sequence[float] | None = None,
+    steady: Sequence[bool] | None = None,
+) -> list[list[InkPath]]:
+    """Ink for one continuous line that was drawn in pieces (`hand.hand_segments`).
+
+    Pressure and end tapers run over the whole line, as if it were one `ink_line`; the
+    polygons are chunked per piece so each piece's ink can go to its own subject. A piece
+    starts at the previous piece's last point, which is counted once. `weights` (one per
+    piece, default 1) multiply the width of each piece: the hand presses less on some parts
+    of the line (a light travel between letters) without lifting the pen. A `steady` piece
+    ignores the pressure swells (letters are written with an even touch).
+    """
+    points: list[Point] = []
+    spans: list[tuple[int, int]] = []
+    for segment in segments:
+        start = len(points)
+        skip = 1 if points and segment and segment[0] == points[-1] else 0
+        points += segment[skip:]
+        spans.append((max(0, start - skip), len(points)))
+    if len(points) < 2:
+        return [[] for _ in segments]
+    shape, pressures = width_profile(points, nib, pressure, rng, width=width)
+    result = []
+    for k, (start, end) in enumerate(spans):
+        if end - start < 2:
+            result.append([])
+            continue
+        weight = 1.0 if weights is None else weights[k]
+        even = steady is not None and steady[k]
+        widths = [shape[i] * weight * (1.0 if even else pressures[i]) for i in range(start, end)]
+        result.append(chunked_polygons(points[start:end], widths, color, 1.0))
+    return result
+
+
+def line_half_widths(
+    points: Sequence[Point],
+    nib: Nib,
+    pressure: Pressure,
+    rng: random.Random,
+    *,
+    width: float | None = None,
+    end_taper: tuple[float, float] | None = None,
+) -> list[float]:
+    """Half the ink width at every point: nib × pressure × end taper (module docstring)."""
+    shape, pressures = width_profile(points, nib, pressure, rng, width=width, end_taper=end_taper)
+    return [w * p for w, p in zip(shape, pressures)]
+
+
+def width_profile(
+    points: Sequence[Point],
+    nib: Nib,
+    pressure: Pressure,
+    rng: random.Random,
+    *,
+    width: float | None = None,
+    end_taper: tuple[float, float] | None = None,
+) -> tuple[list[float], list[float]]:
+    """(half width from nib and end taper, pressure) at every point."""
     base = nib.base_width if width is None else width
     taper_in, taper_out = nib.end_taper if end_taper is None else end_taper
     if nib.kind == "taper":
         taper_in *= rng.uniform(*TAPER_RANDOM)
         taper_out *= rng.uniform(*TAPER_RANDOM)
     pressures = pressure_profile(len(points), pressure, rng)
-    half_widths = []
+    shape = []
     for i in range(len(points)):
         taper = end_taper_factor(i, len(points), taper_in, taper_out, nib.kind)
-        half_widths.append(base * nib_factor(points, i, nib) * pressures[i] * taper / 2)
-    return chunked_polygons(points, half_widths, color, opacity)
+        shape.append(base * nib_factor(points, i, nib) * taper / 2)
+    return shape, pressures
 
 
 def pressure_profile(count: int, pressure: Pressure, rng: random.Random) -> list[float]:

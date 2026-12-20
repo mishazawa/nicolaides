@@ -6,6 +6,9 @@ keeps going a bit past the end. In blind styles an error builds up along the rou
 the eye never checks the paper.
 
 Unifies `Pen.path` (prototypes/brushonly.py) and `hand` (prototypes/oneline2.py).
+`hand_segments` runs one hand through several landmark lists without lifting the pen and
+splits the result back per list (the `one_line` continuity mode, and the routes of one
+subject in `one_line_per_subject`).
 
 Style keys (`[line]`, `[line.blind]`) and how they map to the prototypes:
 
@@ -31,7 +34,9 @@ Style keys (`[line]`, `[line.blind]`) and how they map to the prototypes:
 - `blind.detail_factor`: drift multiplier on fine points.
 
 Landmark detail levels: < 0.6 normal, >= 0.6 fine work (slower, less drift and error),
->= 1.0 (`SIGHTED`) the hand looks at the paper: no drift at all on that landmark. Lettering
+>= 1.0 (`SIGHTED`) the hand looks at the paper: no drift at all on that landmark, and it
+writes carefully: at most `SIGHTED_STEP` px per step and it may turn at least
+`SIGHTED_MAX_TURN` rad per step, so even a loose brush hand can form letters. Lettering
 landmarks in one-line mode are marked sighted so text stays legible (hard rule 3).
 """
 
@@ -45,6 +50,8 @@ from .style_types import Line
 DEFAULT_DETAIL = 0.3  # the detail at which the steering gain equals `line.steer`
 FINE_DETAIL = 0.6  # detail >= this: fine work (eyes, mouth)
 SIGHTED = 1.0  # detail >= this: the eye checks the paper, no blind drift
+SIGHTED_STEP = 1.1  # px: the longest step on a sighted landmark (brushonly's letter step)
+SIGHTED_MAX_TURN = 0.9  # rad: a sighted landmark may be turned to at least this fast
 
 FINE_ERROR_FACTOR = 0.45  # landmark error on fine points (oneline2: 0.6 vs 1.35)
 FINE_MEMORY = 0.8  # drift memory on fine points (oneline2)
@@ -79,8 +86,57 @@ def hand_path(
     background strokes use their own handling). `blind=False` turns blind drift off for the
     call; lettering always passes it.
     """
+    points, _ = hand_walk(
+        landmarks, line, rng, step=step, steer=steer, noise=noise, landmark_error=landmark_error,
+        overshoot=overshoot, max_turn=max_turn, blind=blind,
+    )
+    return points
+
+
+def hand_segments(
+    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: object
+) -> list[list[Point]]:
+    """One continuous pen line through several landmark lists, split back per list.
+
+    The hand never lifts and its blind drift carries on from one list to the next (the
+    `one_line` continuity mode). Segment k holds the points drawn on the way to its own
+    landmarks; it starts at the last point of segment k - 1, so the pieces join up. The
+    run-on past the very end belongs to the last segment. Empty lists give empty segments.
+    """
+    landmarks = [mark for segment in segments for mark in segment]
+    points, owners = hand_walk(landmarks, line, rng, **tweaks)  # type: ignore[arg-type]
+    owner_segment = []
+    for k, segment in enumerate(segments):
+        owner_segment += [k] * len(segment)
+    pieces: list[list[Point]] = [[] for _ in segments]
+    for point, owner in zip(points, owners):
+        pieces[owner_segment[owner]].append(point)
+    last: Point | None = None
+    for piece in pieces:
+        if piece and last is not None:
+            piece.insert(0, last)
+        if piece:
+            last = piece[-1]
+    return pieces
+
+
+def hand_walk(
+    landmarks: Sequence[Landmark],
+    line: Line,
+    rng: random.Random,
+    *,
+    step: float | None = None,
+    steer: float | None = None,
+    noise: float | None = None,
+    landmark_error: float | None = None,
+    overshoot: tuple[float, float] | None = None,
+    max_turn: float | None = None,
+    blind: bool = True,
+) -> tuple[list[Point], list[int]]:
+    """The hand's points, and for each point the index of the landmark it was heading for
+    (the start point belongs to landmark 0, the run-on past the end to the last one)."""
     if not landmarks:
-        return []
+        return [], []
     step = line.step if step is None else step
     steer = line.steer if steer is None else steer
     noise = line.curvature_noise if noise is None else noise
@@ -92,19 +148,25 @@ def hand_path(
     targets = aimed_targets(landmarks, line, drift, error, rng)
     position = (targets[0].x, targets[0].y)
     if len(targets) < 2:
-        return [position]
+        return [position], [0]
 
     first = targets[1]
     heading = math.atan2(first.y - position[1], first.x - position[0])
     heading += rng.gauss(0, START_HEADING_SD)
     points = [position]
+    owners = [0]
     curvature = 0.0
-    for target in targets[1:]:
+    for index, target in enumerate(targets[1:], start=1):
         fine = target.detail >= FINE_DETAIL
         stride = step * line.blind.detail_step_factor if fine else step
         arrive = step * (FINE_ARRIVE if fine else ARRIVE)
+        turn_limit = max_turn
+        if target.detail >= SIGHTED:
+            stride = min(stride, SIGHTED_STEP)
+            arrive = min(arrive, SIGHTED_STEP * FINE_ARRIVE)
+            turn_limit = max(max_turn, SIGHTED_MAX_TURN)
         gain = steer * max(target.detail, MIN_STEER_DETAIL) / DEFAULT_DETAIL
-        for _ in range(step_budget(position, target, stride, max_turn)):
+        for _ in range(step_budget(position, target, stride, turn_limit)):
             distance = math.dist(position, (target.x, target.y))
             if distance < arrive:
                 break
@@ -112,18 +174,21 @@ def hand_path(
             error_angle = (bearing - heading + math.pi) % (2 * math.pi) - math.pi
             curvature = curvature * CURVATURE_DECAY + rng.gauss(0, noise)
             pull = gain + CLOSE_STEER * min(1.0, step * CLOSE_RANGE / distance) ** 2
-            turn = max(-max_turn, min(max_turn, error_angle * pull))
+            turn = max(-turn_limit, min(turn_limit, error_angle * pull))
             heading += turn + curvature
             position = (position[0] + stride * math.cos(heading), position[1] + stride * math.sin(heading))
             points.append(position)
+            owners.append(index)
 
     run_on = rng.uniform(*overshoot)
+    last = len(targets) - 1
     for _ in range(int(run_on / step)):
         curvature = curvature * OVERSHOOT_CURVATURE_DECAY + rng.gauss(0, noise)
         heading += curvature
         position = (position[0] + step * math.cos(heading), position[1] + step * math.sin(heading))
         points.append(position)
-    return points
+        owners.append(last)
+    return points, owners
 
 
 def step_budget(position: Point, target: Landmark, stride: float, max_turn: float) -> int:

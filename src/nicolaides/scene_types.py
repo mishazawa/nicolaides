@@ -68,11 +68,16 @@ class Text:
 
 @dataclass(frozen=True)
 class Shadow:
-    """A cast shadow: a band of `width` px around a center line, filled with fills.shadow."""
+    """A cast shadow: a band of `width` px around a center line, filled with fills.shadow.
+
+    `follows` names a drawing: the shadow moves with that drawing's feet (the bottom of its
+    landmarks) when the style's proportions move them, so it stays under it in every style.
+    """
 
     id: str
     points: tuple[Landmark, ...]
     width: float
+    follows: str | None = None
     kind: Literal["shadow"] = "shadow"
 
 

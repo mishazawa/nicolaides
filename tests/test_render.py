@@ -11,7 +11,7 @@ def test_scene_style_and_seed(small_scene_text, fake_png):
     assert result.seed == 3
     assert result.size == (200, 150)
     assert result.png == b"\x89PNG fake"
-    assert [s.id for s in result.subjects][0] == "frame"
+    assert [s.id for s in result.subjects][:2] == ["background", "frame"]  # brush-manga has wind lines
     assert 'data-subject="cat"' in result.svg
 
 

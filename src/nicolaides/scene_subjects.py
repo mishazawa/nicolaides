@@ -131,11 +131,13 @@ def parse_text(table: dict[str, Any], path: str) -> Text:
 
 
 def parse_shadow(table: dict[str, Any], path: str) -> Shadow:
-    check_keys(table, ("id", "kind", "points", "width"), ("points", "width"), path)
+    check_keys(table, ("id", "kind", "points", "width", "follows"), ("points", "width"), path)
+    follows = as_string(table["follows"], f"{path}.follows") if "follows" in table else None
     return Shadow(
         id=table["id"],
         points=as_landmarks(table["points"], f"{path}.points"),
         width=as_positive(table["width"], f"{path}.width"),
+        follows=follows,
     )
 
 

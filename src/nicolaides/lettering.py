@@ -5,8 +5,9 @@ Two ways to letter, both with the single-stroke font in `glyphs.py`:
 - `letter_marks`: separate strokes, one per glyph stroke (port of `Pen.letter` in
   prototypes/brushonly.py). The hand never drifts here. Each letter gets its own baseline
   jitter and slant. Used with `continuity.mode` = `free` and `one_line_per_subject`.
-- `letter_route`: one connected route through every glyph, for `continuity.mode =
-  "one_line"` (port of `glyph_route` in prototypes/oneline.py). Every landmark is
+- `letter_route` / `letter_strokes`: one connected route through every glyph (or the same,
+  cut into glyph strokes), for `continuity.mode = "one_line"` (port of `glyph_route` in
+  prototypes/oneline.py). Every landmark is
   `SIGHTED`, so the hand sees the paper there and there is no blind drift on the letters;
   only the travel between letters shows.
 
@@ -101,21 +102,40 @@ def letter_route(
     For `continuity.mode = "one_line"`: feed it to `hand_path` as part of the one line.
     Dots become a tiny loop, the heart its outline plus a zigzag through its inside.
     """
+    strokes = letter_strokes(text, at, lettering, size=size, align=align)
+    return [mark for stroke in strokes for mark in stroke]
+
+
+def letter_strokes(
+    text: str,
+    at: Point,
+    lettering: Lettering,
+    *,
+    size: float | None = None,
+    align: str = "center",
+) -> list[list[Landmark]]:
+    """`letter_route` cut into its glyph strokes, in writing order (all landmarks `SIGHTED`).
+
+    The one-line mode draws the travel between them with a light touch, so the letters
+    stay legible although the pen never lifts.
+    """
     height = lettering.height if size is None else size
-    marks: list[Landmark] = []
+    strokes: list[list[Landmark]] = []
     for char, left, baseline in layout(text, at, lettering, height, align):
         glyph = glyph_for(char)
         for stroke in glyph.strokes:
             points = place(stroke.points, left, baseline, height, 0.0)
             if stroke.kind == "dot":
                 points = dot_loop(points[0], height)
-            marks += landmarks_from_points(points, SIGHTED)
+            strokes.append(landmarks_from_points(points, SIGHTED))
         if glyph.filled:
             outline = [p for stroke in glyph.strokes for p in place(stroke.points, left, baseline, height, 0.0)]
+            rows = []
             for k, (start, end) in enumerate(heart_rows(outline, lettering.width)):
-                ends = [start, end] if k % 2 == 0 else [end, start]
-                marks += landmarks_from_points(ends, SIGHTED)
-    return marks
+                rows += [start, end] if k % 2 == 0 else [end, start]
+            if rows:
+                strokes.append(landmarks_from_points(rows, SIGHTED))
+    return strokes
 
 
 def text_in_box(text: str, box: Box, lettering: Lettering, size: float | None = None) -> tuple[Point, float]:

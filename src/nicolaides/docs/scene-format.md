@@ -18,6 +18,7 @@ name the place and suggest a fix.
 ## Subjects
 
 Every subject has a unique `id` and a `kind`: `drawing`, `frame`, `bubble`, `text` or `shadow`.
+The id `background` is reserved (the style's background marks are drawn under that name).
 
 **Draw order** comes from the style's `continuity.subjects_order` (a list of kinds, e.g.
 `["frame", "bubble", "text", "drawing", "shadow"]`): subjects are sorted by kind, file order
@@ -30,7 +31,7 @@ Later subjects are drawn on top. Change it per scene with
 | Key | Type | Meaning |
 |---|---|---|
 | `routes` | list of routes, required | Paths the hand moves through, in the order a hand would go |
-| `fills` | list, optional | Solid blacks: `{kind = "scribble", between = ["route_a", "route_b"]}` scribbles back and forth in the band between two routes of this drawing. Skipped when the style has `fills.solid_black = "none"` |
+| `fills` | list, optional | Solid blacks: `{kind = "scribble", between = ["route_a", "route_b"]}` scribbles back and forth in the band between the two routes as drawn (the edges may run either way, e.g. an ear drawn out and back). Skipped when the style has `fills.solid_black = "none"` |
 
 A **route** has an `id` (unique in the drawing), optional `part` and `side`, and exactly one
 of `points`, `spiral`, `zigzag`:
@@ -50,7 +51,10 @@ of `points`, `spiral`, `zigzag`:
 
 With `continuity.mode = "one_line_per_subject"` all routes of a drawing are one pen line,
 in route order: the hand travels from the end of one route to the start of the next, and
-the travel line is visible. Order routes so the travel is short and natural.
+the travel line is visible. Order routes so the travel is short and natural; a route that
+starts where the previous one ended simply continues it. With `continuity.mode = "free"`
+every route is its own stroke, and the pen also lifts where a route turns sharply back on
+itself (a leg drawn down and up becomes two strokes), so the same scene works in both.
 
 ### `frame`: the panel border
 
@@ -81,6 +85,16 @@ the travel line is visible. Order routes so the travel is short and natural.
 |---|---|---|
 | `points` | landmarks, required | The center line of the shadow |
 | `width` | number, required | Band width in px, filled with the style's `fills.shadow` (`zigzag` or `scribble`); skipped when it is `"none"` |
+| `follows` | string, optional | The id of a drawing this shadow lies under. Styles change proportions (a smaller body lifts the feet); the shadow then moves and stretches with the drawing's feet, so it stays under them in every style |
+
+## Output
+
+The SVG has one `<g data-subject data-kind data-lines>` per subject, in draw order, after a
+`background` group when the style has a background. `data-lines` counts the pen-down ink
+strokes of the subject's line work (routes, frame, bubble outline, shadow); white-out, shine,
+solid-black scribbles and the lettering inside a bubble are not counted, and a `text`
+subject counts its letter strokes. So with `one_line_per_subject` every frame, bubble,
+drawing and shadow has `data-lines="1"`.
 
 ## Lettering
 
@@ -128,6 +142,7 @@ id = "ground"
 kind = "shadow"
 points = [[260, 660], [440, 660]]
 width = 18
+follows = "cat"
 
 [[subjects]]
 id = "caption"

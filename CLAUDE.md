@@ -8,13 +8,19 @@ Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML 
 Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
 for the idea and the style format.
 
-**Status:** the engine is being written. Built-in styles live in `src/nicolaides/styles/*.toml`
-(the knob spec; the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene
-format is in `src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the reference picture and
-`prototypes/` holds throwaway experiments.
-Sections below marked *(target)* describe the agreed design; update them once the code exists.
+**Status:** the engine works end to end: `examples/dog.toml` renders in both built-in styles
+(`docs/examples/*.png`). Built-in styles live in `src/nicolaides/styles/*.toml` (the knob spec;
+the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene format is in
+`src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the prototype's reference
+picture and `prototypes/` holds throwaway experiments.
 
-## Commands *(target)*
+Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, solid blacks,
+line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
+chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
+`fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+one entry point the CLI, MCP server and director plugin call.
+
+## Commands
 
 Python ≥ 3.11, managed with `uv`, tests with pytest.
 
@@ -63,7 +69,7 @@ Goal: a human opens any file and edits it without learning a framework.
 5. **Ink is emitted as filled polygons in chunks of ~70 points with overlap** (see `chisel`
    in `oneline2.py`); a single polygon leaves holes where the line crosses itself.
 
-## Design decisions *(target)*
+## Design decisions
 
 - **Core has no heavy dependencies** (stdlib `tomllib`, `random`, `math`). Code and docs in English.
 - **PNG export** (`png.py`): the `resvg-py` package (a regular dependency, wheels for every
@@ -76,15 +82,25 @@ Goal: a human opens any file and edits it without learning a framework.
   change what a key means, update README.
 - **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
-- **SVG output** carries `data-subject` and `data-lines` per subject (tests use these to check
-  one-line-per-subject).
+- **SVG output** carries `data-subject`, `data-kind` and `data-lines` per subject (tests use
+  these to check one-line-per-subject), after a `background` group (the id is reserved).
+  `data-lines` = pen-down ink strokes of the line work; white-out, shine, solid-black
+  scribbles and bubble lettering are not counted; a text subject counts its letter strokes.
+- **Within a subject:** white-out, then solid blacks (scribble + shine), then the line work,
+  then lettering. Blacks and white-out use the paths the hand actually drew for the routes.
+- **`occlusion.skip_hidden_lines = false`:** all white-outs go right after the background, so
+  subjects hide the background but overlapping subjects show through each other.
+- **`continuity.mode = "free"`:** each route is a stroke and the pen also lifts at hairpin
+  turns (> 125°), so one-line scenes (legs drawn down and up) also work for brush styles.
 - **Every enum value in the style spec is implemented in v1**, through the hand (rule 1):
   - `nib.kind = "round"`: width = `base_width` × pressure, no angle term.
   - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
     tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
   - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and
-    travels between subjects in draw order. Lettering stays legible (no drift on glyphs);
-    only the travel lines between subjects are blind.
+    travels between subjects in draw order. Lettering stays legible: glyph landmarks are
+    sighted (no drift, slow careful steps), letters are written with an even touch at
+    `lettering.width`, and the travel between glyph strokes is a light hairline. The line has
+    its own RNG (`"{seed}:one_line"`), so there an edit changes the whole line.
 - **Draw order comes from the style:** `continuity.subjects_order` lists scene `kind`s
   (`frame, bubble, text, drawing, shadow`); subjects are sorted by it, file order within a
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
@@ -107,6 +123,8 @@ Goal: a human opens any file and edits it without learning a framework.
   own center by `eye_size_ratio`.
 - `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
   pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
+  `follows = "<drawing id>"` moves and stretches it with that drawing's feet as the style's
+  proportions move them (a smaller body lifts the feet), so one scene works in every style.
 - Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
   uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
 
