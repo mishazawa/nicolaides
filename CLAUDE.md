@@ -69,17 +69,35 @@ Goal: a human opens any file and edits it without learning a framework.
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
 - **SVG output** carries `data-subject` and `data-lines` per subject (tests use these to check
   one-line-per-subject).
+- **Every enum value in the style spec is implemented in v1**, through the hand (rule 1):
+  - `nib.kind = "round"`: width = `base_width` × pressure, no angle term.
+  - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
+    tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
+  - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and
+    travels between subjects in draw order. Lettering stays legible (no drift on glyphs);
+    only the travel lines between subjects are blind.
+- **Draw order comes from the style:** `continuity.subjects_order` lists scene `kind`s
+  (`frame, bubble, text, drawing, shadow`); subjects are sorted by it, file order within a
+  kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
+  also overlap order (later is on top).
 
 ### Scene format *(target)*
 
 - Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
-- `[[subjects]]` drawn in file order; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
-- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb`),
+  `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
+  (which is only the default); `output.scale` still comes from the style. Background is set by
+  the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
+- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
+- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
   `side`; helpers `spiral`, `zigzag`.
   `fills = [{kind = "scribble", between = [route_a, route_b]}]`; skipped when `fills.solid_black = "none"`.
 - `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
 - `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
-  `body` from its top center, `limb` stretched in y, and `side = "right"` gets `1 + asymmetry`.
+  `body` from its top center, `limb` stretched in y by `limb_length`, and `side = "right"` gets
+  `1 + asymmetry`. `eye` moves with the head; the `side = "right"` eye is also scaled about its
+  own center by `eye_size_ratio`.
+- `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
+  pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
 - Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
   uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
 
