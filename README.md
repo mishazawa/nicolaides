@@ -48,8 +48,8 @@ Each style has two parts:
 
 | Style | Look |
 |---|---|
-| [`blind-contour`](styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects. This is the picture above |
-| [`brush-manga`](styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
+| [`blind-contour`](src/nicolaides/styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects. This is the picture above |
+| [`brush-manga`](src/nicolaides/styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
 
 ## License
 

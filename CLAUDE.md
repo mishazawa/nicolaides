@@ -8,8 +8,10 @@ Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML 
 Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
 for the idea and the style format.
 
-**Status:** the engine is not written yet. The repo holds `styles/*.toml` (the knob spec),
-`docs/dog-one-line.png` (reference picture) and `prototypes/` (throwaway experiments).
+**Status:** the engine is being written. Built-in styles live in `src/nicolaides/styles/*.toml`
+(the knob spec; the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene
+format is in `docs/scene-format.md`, `docs/dog-one-line.png` is the reference picture and
+`prototypes/` holds throwaway experiments.
 Sections below marked *(target)* describe the agreed design; update them once the code exists.
 
 ## Commands *(target)*
@@ -22,7 +24,7 @@ uv run pytest                             # all tests
 uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
-uv run nicolaides check styles/blind-contour.toml
+uv run nicolaides check src/nicolaides/styles/blind-contour.toml
 ```
 
 Prototypes (reference only):
@@ -63,7 +65,7 @@ Goal: a human opens any file and edits it without learning a framework.
 - **PNG export:** `resvg` CLI if on PATH, else Playwright Chromium (`CHROME_BIN`), else a clear
   error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
 - **Styles:** built-ins ship inside the package; `--style` also accepts a path. Key names are
-  exactly those in `styles/*.toml`, and every key must actually affect the render. If you
+  exactly those in `src/nicolaides/styles/*.toml` (schema: `style_types.py`), and every key must actually affect the render. If you
   change what a key means, update README.
 - **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
@@ -81,7 +83,7 @@ Goal: a human opens any file and edits it without learning a framework.
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
   also overlap order (later is on top).
 
-### Scene format *(target)*
+### Scene format (full reference for agents: `docs/scene-format.md`)
 
 - Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
   `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
