@@ -1,0 +1,105 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: brush manga (hand-made ink, lines only from a brush)
+# The style of the first hand-inked experiment (brush only, no primitives).
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "brush-manga"
+name = "Hand-inked manga, brush only"
+version = 1
+engine = "hand"
+
+[prompt]
+description = """
+Hand-inked manga panel. Lines break, overlap a little and overshoot at the ends.
+Blacks are filled with back-and-forth brush strokes, streaky, with small gaps.
+Hidden lines are simply not drawn, like an inker would do. Wind or hatching fills empty background.
+"""
+do = [
+  "build every form from several strokes; let contours not quite close",
+  "solid blacks as scribbles with a few white shine strokes on top",
+  "white-out behind subjects so the background never shows through",
+  "manga symbols are welcome: sweat drops, blush hatching, sparkles",
+]
+dont = [
+  "no geometric primitives, no polygon fills, no mirrored parts",
+  "no see-through objects: draw back to front, skip hidden lines",
+]
+
+[line]
+step = 2.4
+steer = 0.14
+curvature_noise = 0.035
+landmark_error = 3.0
+overshoot = [0, 10]
+max_turn = 0.35            # rad per step
+
+[line.blind]
+drift = 0.0                # sighted drawing: no accumulated drift
+memory = 0.0
+detail_factor = 1.0
+detail_step_factor = 1.0
+
+[nib]
+kind = "taper"
+base_width = 3.4
+end_taper = [0.18, 0.30]   # long thin-ins and thin-outs, randomized ×0.6–1.4
+
+[pressure]
+range = [0.65, 1.25]
+change_chance = 1.0        # small random change every step
+smoothing = 0.04
+
+[continuity]
+mode = "free"
+lift_between_subjects = true
+
+[lettering]
+mode = "normal"
+height = 24
+width = 2.6
+baseline_jitter = 1.8
+slant_jitter = 0.06
+letter_spacing = 0.34
+
+[proportions]
+head_scale = 1.0
+head_tilt = 0
+head_lift = 0
+body_scale = [1.0, 1.0]
+limb_length = 1.0
+asymmetry = 0.3
+eye_size_ratio = 1.6
+
+[fills]
+shadow = "scribble"
+solid_black = "scribble"   # back-and-forth strokes between two edge lines
+scribble_spacing = 2.6
+scribble_width = 6
+shine_strokes = 4          # white strokes laid over solid blacks
+
+[occlusion]
+mode = "whiteout"          # paint white over a subject's silhouette before drawing it
+whiteout_row = 3.5
+skip_hidden_lines = true
+
+[background]
+kind = "wind_lines"        # wind_lines | hatching | screentone | none
+line_width = [0.9, 1.7]
+row_gap = [9, 16]
+opacity = [0.55, 0.9]
+
+[palette]
+paper = "#fbfaf6"
+ink = "#121212"
+white = "#fbfaf6"
+
+[texture]
+ink_edge_roughness = 2.2
+ink_breakup = 0.05
+paper_grain = 0.35
+
+[output]
+size = [700, 990]
+scale = 2
+formats = ["png", "svg"]

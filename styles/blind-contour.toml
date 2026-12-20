@@ -1,0 +1,105 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: blind contour (Nicolaides-style one-line drawing)
+# The style of the picture in the README (docs/dog-one-line.png).
+# Units: px on a ~700 px wide canvas, angles in degrees, 0..1 = fraction.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "blind-contour"
+name = "Blind contour, one line per subject"
+version = 1
+engine = "hand"            # the only mark-making primitive is hand(): no ellipses, curves or polygon fills
+
+# Text Claude reads before composing a scene. Describe the look, not the numbers.
+[prompt]
+description = """
+Drawn with one continuous line per subject, without looking at the paper.
+Proportions drift and break: big heads, thin bodies, one ear longer than the other.
+Travel lines inside a subject stay visible (eye to nose, nose to mouth). Shadows are tight zigzags.
+"""
+do = [
+  "draw each subject as one route through rough landmarks, in the order a hand would go",
+  "push proportions: one part too big, one too small, slightly tilted",
+  "keep the face readable: eyes, nose and mouth in roughly the right places",
+]
+dont = [
+  "no geometric primitives, no symmetry, no mirrored parts",
+  "no connecting lines between different subjects",
+  "no fills except scribble/zigzag made by the same line",
+]
+
+# ── the hand: how a single line moves ───────────────────────────────────────
+[line]
+step = 1.9                 # px per pen step (smaller = smoother, slower)
+steer = 0.30               # how hard the pen turns toward the next landmark (0.15 loose … 0.6 tight)
+curvature_noise = 0.027    # random wandering of curvature
+landmark_error = 1.35      # px of random miss per landmark
+overshoot = [0, 10]        # px the pen keeps going past an end (min, max)
+
+[line.blind]               # "not looking at the paper": error that accumulates along the route
+drift = 2.3                # px of new drift per landmark   (v1 was 2.6; 0 = sighted drawing)
+memory = 0.97              # how long drift persists (0.8 forgets fast, 0.99 wanders away)
+detail_factor = 0.3        # drift multiplier on fine details (eyes, mouth): the hand slows down there
+detail_step_factor = 0.6
+
+# ── nib & pressure: where thick and thin come from ──────────────────────────
+[nib]
+kind = "chisel"            # chisel | round | taper
+base_width = 3.6
+angle = 38                 # chisel angle: thick across it, thin along it
+min_ratio = 0.22           # thinnest part relative to base
+max_ratio = 1.55           # thickest part relative to base
+end_taper = [0.01, 0.015]  # fraction of the line used to thin in / thin out
+
+[pressure]
+range = [0.45, 1.7]        # the hand presses / lightens within this range
+change_chance = 0.012      # chance per step to start pressing differently
+smoothing = 0.03           # how slowly pressure follows (lower = longer swells)
+
+# ── when the pen may lift ───────────────────────────────────────────────────
+[continuity]
+mode = "one_line_per_subject"   # one_line | one_line_per_subject | free
+lift_between_subjects = true
+subjects_order = ["frame", "bubble", "lettering", "characters", "ground"]
+
+# ── lettering is always legible ─────────────────────────────────────────────
+[lettering]
+mode = "normal"            # normal = separate legible strokes, never blind
+height = 27
+width = 3.0
+baseline_jitter = 1.8
+slant_jitter = 0.06
+letter_spacing = 0.34      # × height
+
+# ── how wrong the proportions are allowed to be ─────────────────────────────
+[proportions]
+head_scale = 1.24
+head_tilt = -6
+head_lift = 34             # px the head floats up from the body
+body_scale = [0.72, 0.86]  # x, y
+limb_length = 0.86
+asymmetry = 0.45           # 0 symmetric … 1 wildly different sides (e.g. one ear ×1.45)
+eye_size_ratio = 1.4       # big eye / small eye
+
+# ── fills and occlusion ─────────────────────────────────────────────────────
+[fills]
+shadow = "zigzag"          # zigzag | scribble | none
+solid_black = "none"       # this style keeps everything line-only
+
+[occlusion]
+mode = "none"              # transparent overlaps are part of the look here
+
+# ── surface ─────────────────────────────────────────────────────────────────
+[palette]
+paper = "#fbfaf6"
+ink = "#141414"
+
+[texture]
+ink_edge_roughness = 1.8   # displacement of the ink edge
+ink_breakup = 0.05         # dry-brush gaps inside lines (0 = solid)
+paper_grain = 0.35
+
+[output]
+size = [700, 990]
+scale = 2
+formats = ["png", "svg"]
