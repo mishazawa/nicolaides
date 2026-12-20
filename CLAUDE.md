@@ -101,6 +101,30 @@ Goal: a human opens any file and edits it without learning a framework.
 - Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
   uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
 
+## reminiscor-director plugin *(target)*
+
+The repo root is also a [reminiscor-director](https://github.com/reminiscor-vr/reminiscor-director-contrib)
+plugin: `plugin.toml` + `INSTRUCTIONS.md` (for Claude in the director). Installed with
+`reminiscor-director plugin add mishazawa/nicolaides`; the director copies the repo, runs
+`uv sync` and calls `uv run --project <repo> --no-sync nicolaides-director draw`. Its PNG
+becomes an image (reference) of the project and shows on the Canvas.
+
+What the engine must provide for it:
+- `pyproject.toml`: `[project.scripts] nicolaides-director = "nicolaides.director_plugin:main"`.
+- `src/nicolaides/director_plugin.py`, an edge module (side effects allowed), plugin API 1:
+  - stdin: one JSON `{"api", "plugin", "command": "draw", "inputs": {scene, style?, style_file?, seed?},
+    "config": {default_style, write_svg, chrome_bin}, "out_dir"}`; file inputs are absolute paths.
+  - style: `inputs.style_file` > `inputs.style` > scene `style` > `config.default_style`.
+    Seed: `inputs.seed` (a float from JSON, cast to int) > scene `seed`.
+  - write `drawing.png` (and `drawing.svg` when `write_svg`) into `out_dir`.
+  - stdout, **last line only**, one JSON: `{"outputs": {"image": "drawing.png", "svg": "drawing.svg"?},
+    "note": "<style, seed, subjects drawn>"}`. Nothing else on stdout (log to stderr).
+  - errors (bad scene key, unknown glyph, no PNG backend): print `{"error": "<the engine's message>"}`
+    and exit 1. The message reaches Claude, so keep the engine's place + suggestion text.
+  - PNG backend: `config.chrome_bin` counts as `CHROME_BIN` when set.
+- Keep `plugin.toml` `[[commands]]`/`[[config]]` and `INSTRUCTIONS.md` in step with the CLI
+  and scene format when they change.
+
 ## Porting from prototypes
 
 Port, don't reinvent — these algorithms were validated on rendered images:
