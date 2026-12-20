@@ -36,7 +36,7 @@ reminiscor-director plugin run nicolaides draw --scene panel.toml --style blind-
 
 ## The scene (write it for the creator)
 
-Coordinates are px, x to the right, y down, in `[canvas] size`. Full reference: `docs/scene-format.md`
+Coordinates are px, x to the right, y down, in `[canvas] size`. Full reference: `src/nicolaides/docs/scene-format.md`
 in this plugin's folder.
 
 ```toml
@@ -72,10 +72,13 @@ id = "ground"
 kind = "shadow"
 points = [[260, 660], [440, 660]]
 width = 18
+follows = "cat"   # stays under the feet when a style resizes the body
 ```
 
 - Subjects: `drawing` (routes the hand follows, in the order a hand would go), `frame`,
-  `bubble` (`box`, `tail`, `text`), `text` (`text`, `at`, `size?`), `shadow` (`points`, `width`).
+  `bubble` (`box`, `tail`, `text`), `text` (`text`, `at`, `size?`), `shadow` (`points`, `width`,
+  `follows?`: the drawing it lies under). The id `background` is reserved.
+- A complete example: `examples/dog.toml` in this plugin's folder.
 - A route is `points` (`[x, y]` or `[x, y, detail]`, detail ≥ 0.6 = fine work: eyes, mouth),
   or a `spiral`, or a `zigzag`. Landmarks are rough on purpose: the hand adds the wobble.
 - `[overrides]` changes style keys for this scene only: `"background.kind" = "none"`,
@@ -86,8 +89,9 @@ width = 18
 
 - `default_style`: the style when neither the run nor the scene names one.
 - `write_svg`: also return the SVG as a project document (vector, for print).
-- `chrome_bin`: only when the PNG export fails with "no resvg": a path to Chrome/Chromium.
-  Better: ask the creator to install `resvg` (`brew install resvg`).
+- `chrome_bin`: almost never needed: PNG export uses the bundled `resvg-py`. Only if a run
+  fails with "no SVG->PNG renderer found": a path to Chrome/Chromium (used through
+  Playwright), or better, ask the creator to install `resvg` (`brew install resvg`).
 
 ## Pitfalls
 

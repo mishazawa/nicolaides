@@ -1,0 +1,161 @@
+"""The style as plain frozen dataclasses: one per TOML section.
+
+These dataclasses ARE the style schema. `style.py` walks their fields to validate a TOML
+file: the field name is the key, the type hint is the expected type, the default is used
+when the key is missing, and `metadata["choices"]` lists allowed values of an enum key.
+Defaults are chosen so that a key missing from a built-in style means what its prototype did.
+"""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+SCENE_KINDS = ("frame", "bubble", "text", "drawing", "shadow")
+
+
+def choice(default: Any, *values: str) -> Any:
+    """A field whose value (or each list item) must be one of `values`."""
+    return field(default=default, metadata={"choices": values})
+
+
+@dataclass(frozen=True)
+class Meta:
+    id: str = ""
+    name: str = ""
+    version: int = 1
+    engine: str = choice("hand", "hand")
+
+
+@dataclass(frozen=True)
+class Prompt:
+    description: str = ""
+    do: tuple[str, ...] = ()
+    dont: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Blind:
+    """[line.blind]: drift that builds up because the eye never checks the paper."""
+
+    drift: float = 0.0  # px of new drift per landmark; 0 = sighted drawing
+    memory: float = 0.0  # how long drift persists (0.8 forgets fast, 0.99 wanders)
+    detail_factor: float = 1.0  # drift multiplier on detail >= 0.6 points
+    detail_step_factor: float = 1.0  # step multiplier on detail >= 0.6 points
+
+
+@dataclass(frozen=True)
+class Line:
+    step: float = 2.4  # px per pen step
+    steer: float = 0.14  # how hard the pen turns toward the next landmark
+    curvature_noise: float = 0.035  # random wandering of curvature
+    landmark_error: float = 3.0  # px of random miss per landmark
+    overshoot: tuple[float, float] = (0.0, 10.0)  # px past an end (min, max)
+    max_turn: float = 0.9  # rad per step (oneline2.hand clamps at 0.9)
+    blind: Blind = field(default_factory=Blind)
+
+
+@dataclass(frozen=True)
+class Nib:
+    kind: str = choice("taper", "chisel", "round", "taper")
+    base_width: float = 3.4
+    angle: float = 38.0  # chisel only: degrees; thick across it, thin along it
+    min_ratio: float = 0.22  # chisel only: thinnest part relative to base
+    max_ratio: float = 1.55  # chisel only: thickest part relative to base
+    end_taper: tuple[float, float] = (0.18, 0.30)  # fraction of the line to thin in / out
+
+
+@dataclass(frozen=True)
+class Pressure:
+    range: tuple[float, float] = (0.65, 1.25)
+    change_chance: float = 1.0  # chance per step to start pressing differently
+    smoothing: float = 0.04  # how fast pressure follows (lower = longer swells)
+
+
+@dataclass(frozen=True)
+class Continuity:
+    mode: str = choice("free", "one_line", "one_line_per_subject", "free")
+    # Draw (and overlap) order by scene kind; None = plain file order.
+    subjects_order: tuple[str, ...] | None = choice(None, *SCENE_KINDS)
+
+
+@dataclass(frozen=True)
+class Lettering:
+    mode: str = choice("normal", "normal")
+    height: float = 24.0
+    width: float = 2.6
+    baseline_jitter: float = 1.8
+    slant_jitter: float = 0.06
+    letter_spacing: float = 0.34  # x height
+
+
+@dataclass(frozen=True)
+class Proportions:
+    head_scale: float = 1.0
+    head_tilt: float = 0.0  # degrees
+    head_lift: float = 0.0  # px the head floats up from the body
+    body_scale: tuple[float, float] = (1.0, 1.0)  # x, y
+    limb_length: float = 1.0
+    asymmetry: float = 0.0  # side = "right" routes get 1 + asymmetry
+    eye_size_ratio: float = 1.0  # side = "right" eye scaled about its own center
+
+
+@dataclass(frozen=True)
+class Fills:
+    shadow: str = choice("scribble", "zigzag", "scribble", "none")
+    solid_black: str = choice("scribble", "scribble", "none")
+    scribble_spacing: float = 2.6
+    scribble_width: float = 6.0
+    shine_strokes: int = 0  # white strokes laid over solid blacks
+
+
+@dataclass(frozen=True)
+class Occlusion:
+    mode: str = choice("none", "whiteout", "none")
+    whiteout_row: float = 3.5
+    skip_hidden_lines: bool = True
+
+
+@dataclass(frozen=True)
+class Background:
+    kind: str = choice("none", "wind_lines", "hatching", "screentone", "none")
+    line_width: tuple[float, float] = (0.9, 1.7)
+    row_gap: tuple[float, float] = (9.0, 16.0)
+    opacity: tuple[float, float] = (0.55, 0.9)
+
+
+@dataclass(frozen=True)
+class Palette:
+    paper: str = "#fbfaf6"
+    ink: str = "#141414"
+    white: str = "#fbfaf6"  # colour of white-out and shine strokes
+
+
+@dataclass(frozen=True)
+class Texture:
+    ink_edge_roughness: float = 1.8
+    ink_breakup: float = 0.05
+    paper_grain: float = 0.35
+
+
+@dataclass(frozen=True)
+class Output:
+    size: tuple[int, int] = (700, 990)
+    scale: float = 2.0
+    formats: tuple[str, ...] = choice(("png", "svg"), "png", "svg")
+
+
+@dataclass(frozen=True)
+class Style:
+    meta: Meta = field(default_factory=Meta)
+    prompt: Prompt = field(default_factory=Prompt)
+    line: Line = field(default_factory=Line)
+    nib: Nib = field(default_factory=Nib)
+    pressure: Pressure = field(default_factory=Pressure)
+    continuity: Continuity = field(default_factory=Continuity)
+    lettering: Lettering = field(default_factory=Lettering)
+    proportions: Proportions = field(default_factory=Proportions)
+    fills: Fills = field(default_factory=Fills)
+    occlusion: Occlusion = field(default_factory=Occlusion)
+    background: Background = field(default_factory=Background)
+    palette: Palette = field(default_factory=Palette)
+    texture: Texture = field(default_factory=Texture)
+    output: Output = field(default_factory=Output)

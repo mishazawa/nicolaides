@@ -13,9 +13,10 @@ The name comes from Kimon Nicolaïdes (*The Natural Way to Draw*) and his blind-
 exercises: you draw without looking at the paper, the pen never leaves it, and the
 proportions drift.
 
-> **Status: design stage.** The engine isn't written yet. For now the repo holds the style
-> format, two styles taken from the first experiments, and the throwaway
-> [prototypes](prototypes/) those styles came from.
+> **Status: early, but it draws.** The hand, both built-in styles, the scene format, the CLI,
+> the MCP server and the reminiscor-director plugin work end to end. The picture on the
+> right is the prototype the engine was ported from; the engine's own output is under
+> [Styles](#styles).
 
 ## Idea
 
@@ -25,6 +26,56 @@ proportions drift.
   One scene can be rendered in any style.
 - **Scenes come from a prompt.** The agent turns "a dog waiting in the wind, saying
   *still here*" into subjects and landmarks. The engine then draws them by hand.
+
+## Install
+
+Needs [uv](https://docs.astral.sh/uv/). PNG export is built in (`resvg-py`); nothing else to install.
+
+```bash
+uv tool install git+https://github.com/mishazawa/nicolaides
+```
+
+### Command line
+
+```bash
+nicolaides styles                                   # list built-in styles
+nicolaides style brush-manga                        # a style's prompt text and its TOML
+nicolaides scene-format                             # the scene format reference
+nicolaides check my-scene.toml                      # validate a scene or a style file
+nicolaides render my-scene.toml --style brush-manga --seed 7 -o out.png
+nicolaides render my-scene.toml --set line.blind.drift=2.0 --set background.kind=none
+```
+
+`render` writes `out.png` and, when the style's `output.formats` has `svg`, `out.svg` next
+to it. `--style` takes a built-in id or a path to a style `.toml`; without it the scene's
+`style` is used. `--set KEY=VALUE` overrides a style key (the value is a TOML literal).
+
+### MCP server (Claude draws)
+
+The `nicolaides-mcp` server (stdio) gives an agent the tools `list_styles`, `get_style`,
+`scene_format` and `render_scene`, which returns the picture so the agent can look at it and
+fix the scene.
+
+Claude Code:
+
+```bash
+claude mcp add nicolaides -- uvx --from git+https://github.com/mishazawa/nicolaides nicolaides-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "nicolaides": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/mishazawa/nicolaides", "nicolaides-mcp"]
+    }
+  }
+}
+```
+
+If Claude Desktop can't find `uvx`, put its full path in `command` (`which uvx`).
 
 ## Style format
 
@@ -38,18 +89,30 @@ Each style has two parts:
 |---|---|
 | `[line]`, `[line.blind]` | How the pen moves: step, steering, wandering, misses, overshoot. Also *blind drift*, an error that builds up because the eye never checks the paper, and how much the hand slows down on details |
 | `[nib]`, `[pressure]` | Thick and thin: chisel or taper nib, nib angle, width range, pressure swells |
-| `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free |
+| `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free (then it also lifts where a route doubles back). Also the draw order by subject kind |
 | `[lettering]` | Text, which is always legible even in blind styles |
 | `[proportions]` | How far proportions may break: head and body scale, tilt, asymmetry |
-| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks, white-out behind subjects, wind lines and hatching |
+| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows, white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other), wind lines, hatching or screentone |
 | `[palette]`, `[texture]`, `[output]` | Paper, ink, edge roughness, dry-brush gaps, size |
 
 ## Styles
 
 | Style | Look |
 |---|---|
-| [`blind-contour`](styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects. This is the picture above |
-| [`brush-manga`](styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
+| [`blind-contour`](src/nicolaides/styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects |
+| [`brush-manga`](src/nicolaides/styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
+
+The same scene, [`examples/dog.toml`](examples/dog.toml), in both:
+
+<p>
+<img src="docs/examples/dog-blind-contour.png" width="300" alt="The dog in blind-contour: one wandering chisel line per subject, a big tilted head, a long droopy right ear, spiral eyes">
+<img src="docs/examples/dog-brush-manga.png" width="300" alt="The dog in brush-manga: black scribbled ears with white shine strokes, wind lines behind, lettering in a whited-out bubble">
+</p>
+
+```bash
+nicolaides render examples/dog.toml --style blind-contour -o dog.png
+nicolaides render examples/dog.toml --style brush-manga -o dog.png
+```
 
 ## As a reminiscor-director plugin
 
