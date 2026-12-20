@@ -1,0 +1,95 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML in, SVG + PNG out.
+Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
+for the idea and the style format.
+
+**Status:** the engine is not written yet. The repo holds `styles/*.toml` (the knob spec),
+`docs/dog-one-line.png` (reference picture) and `prototypes/` (throwaway experiments).
+Sections below marked *(target)* describe the agreed design; update them once the code exists.
+
+## Commands *(target)*
+
+Python ≥ 3.11, managed with `uv`, tests with pytest.
+
+```bash
+uv sync                                   # install
+uv run pytest                             # all tests
+uv run pytest tests/test_x.py::test_name  # one test
+uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
+uv run nicolaides styles                  # list built-in styles
+uv run nicolaides check styles/blind-contour.toml
+```
+
+Prototypes (reference only):
+
+```bash
+cd prototypes && python3 oneline2.py out/
+CHROME_BIN=/path/to/chrome python3 render.py out/   # svg -> 2x png via Playwright
+```
+
+## Hard rules (the reasons are in prototypes/README.md)
+
+1. **One way to make a line: the hand.** No ellipses, Béziers, `rect`, mirrored copies or
+   polygon fills of shapes. Spirals and zigzags are just landmark routes fed to the hand.
+2. **Painter's order, back to front, nothing shows through.** Hidden lines are not drawn.
+   With `occlusion.mode = "whiteout"`, a subject's silhouette is first covered with white strokes.
+3. **Lettering is always legible**, even in blind styles (no drift on text).
+4. **`continuity.mode = "one_line_per_subject"`**: the pen lifts only between subjects. No
+   connecting lines between frame, bubble, text and character.
+5. **Ink is emitted as filled polygons in chunks of ~70 points with overlap** (see `chisel`
+   in `oneline2.py`); a single polygon leaves holes where the line crosses itself.
+
+## Design decisions *(target)*
+
+- **Core has no heavy dependencies** (stdlib `tomllib`, `random`, `math`). Code and docs in English.
+- **PNG export:** `resvg` CLI if on PATH, else Playwright Chromium (`CHROME_BIN`), else a clear
+  error. Filters use `feTurbulence`/`feDisplacementMap`, which cairosvg can't render.
+- **Styles:** built-ins ship inside the package; `--style` also accepts a path. Key names are
+  exactly those in `styles/*.toml`, and every key must actually affect the render. If you
+  change what a key means, update README.
+- **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
+- **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
+- **SVG output** carries `data-subject` and `data-lines` per subject (tests use these to check
+  one-line-per-subject).
+
+### Scene format *(target)*
+
+- Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
+- `[[subjects]]` drawn in file order; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
+- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb`),
+  `side`; helpers `spiral`, `zigzag`.
+  `fills = [{kind = "scribble", between = [route_a, route_b]}]`; skipped when `fills.solid_black = "none"`.
+- `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
+- `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
+  `body` from its top center, `limb` stretched in y, and `side = "right"` gets `1 + asymmetry`.
+- Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
+  uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
+
+## Porting from prototypes
+
+Port, don't reinvent — these algorithms were validated on rendered images:
+
+- `prototypes/brushonly.py`: `Pen.path` (the hand: inertia, wandering curvature, landmark
+  error, overshoot), `Pen.ink` (pressure + end taper), `scribble_between` (solid blacks),
+  `whiteout`, `letter`. Glyph data comes from `draw.py`'s `GLYPHS`.
+- `prototypes/oneline2.py`: `hand` (blind drift accumulating along the route, slower/finer on
+  `detail >= 0.6` points), `chisel` (nib-angle width × pressure swell, chunked output), and the
+  proportion transforms `head_t` / `earR_t` / `body_t`. `dog_route()` holds the dog landmarks
+  for `examples/dog.toml`.
+- Prototypes use a module-level RNG and hardcoded constants; the engine maps those constants to
+  style keys (`line.*`, `line.blind.*`, `nib.*`, `pressure.*`, …).
+
+**Do not modify `prototypes/`** — it is an archive.
+
+## Workflow
+
+- After any change that affects rendering, render `examples/dog.toml` in both styles and look
+  at the PNGs. Acceptance: `blind-contour` resembles `docs/dog-one-line.png`; `brush-manga`
+  resembles the `brushonly.py` output (black scribbled ears with shine strokes, wind-line
+  background, nothing shows through).
+- Small commits, tests green.
