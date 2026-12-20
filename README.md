@@ -51,6 +51,18 @@ Each style has two parts:
 | [`blind-contour`](styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects. This is the picture above |
 | [`brush-manga`](styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
 
+## As a reminiscor-director plugin
+
+This repo is also a plugin for [reminiscor-director](https://github.com/reminiscor-vr/reminiscor-director-contrib):
+Claude in the director writes a scene, runs it, and the PNG lands on the project's Canvas.
+
+```bash
+reminiscor-director plugin add mishazawa/nicolaides
+```
+
+Then tick **Trusted** on its card at `http://127.0.0.1:8765/plugins`. What Claude is told:
+[INSTRUCTIONS.md](INSTRUCTIONS.md); the manifest: [plugin.toml](plugin.toml).
+
 ## License
 
 [MIT](LICENSE)
