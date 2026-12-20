@@ -24,7 +24,7 @@ def parse_style(toml_text: str, source: str = "<style>") -> Style:
     except tomllib.TOMLDecodeError as exc:
         raise StyleError(f"{source}: not valid TOML: {exc}") from exc
     try:
-        return build_dataclass(Style, data, "", StyleError)
+        return checked(build_dataclass(Style, data, "", StyleError))
     except StyleError as exc:
         raise StyleError(f"{source}: {exc}") from exc
 
@@ -89,9 +89,24 @@ def apply_overrides(style: Style, overrides: dict[str, Any]) -> Style:
     for dotted, value in flatten_overrides(overrides).items():
         data = set_dotted(data, dotted.split("."), value, dotted)
     try:
-        return build_dataclass(Style, data, "", StyleError)
+        return checked(build_dataclass(Style, data, "", StyleError))
     except StyleError as exc:
         raise StyleError(f"override: {exc}") from exc
+
+
+POSITIVE_KEYS = ("hatching_gap", "hatching_width", "screentone_gap", "screentone_dot")
+
+
+def checked(style: Style) -> Style:
+    """The style, after the checks the types alone can't express (sizes > 0, box order)."""
+    for key in POSITIVE_KEYS:
+        value = getattr(style.fills, key)
+        if value <= 0:
+            raise StyleError(f"fills.{key}: must be greater than 0, got {value}")
+    box = style.background.box
+    if box is not None and (box[0] >= box[2] or box[1] >= box[3]):
+        raise StyleError(f"background.box: expected [x0, y0, x1, y1] with x0 < x1 and y0 < y1, got {list(box)}")
+    return style
 
 
 def flatten_overrides(overrides: dict[str, Any], prefix: str = "") -> dict[str, Any]:

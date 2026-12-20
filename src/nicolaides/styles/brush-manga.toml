@@ -76,6 +76,15 @@ solid_black = "scribble"   # back-and-forth strokes between two edge lines
 scribble_spacing = 2.6
 scribble_width = 6
 shine_strokes = 4          # white strokes laid over solid blacks
+# grey inside a region: drawing fills of kind "hatching" / "screentone" (a fill's own keys win)
+hatching = "lines"         # lines | none
+hatching_gap = 5           # px between strokes
+hatching_angle = 45        # degrees, counter-clockwise on the page: 45 = "/", 135 = "\"
+hatching_width = 1.7       # thinner than the contours (about half of nib.base_width)
+screentone = "dots"        # dots | none
+screentone_gap = 6         # px between dots
+screentone_dot = 3.2       # px across a dot
+screentone_angle = 45      # grid rotation, degrees (45 = the classic tone)
 
 [occlusion]
 mode = "whiteout"          # paint white over a subject's silhouette before drawing it
@@ -87,6 +96,7 @@ kind = "wind_lines"        # wind_lines | hatching | screentone | none
 line_width = [0.9, 1.7]
 row_gap = [9, 16]
 opacity = [0.55, 0.9]
+# box = [0, 0, 700, 800]   # optional: limit the background to [x0, y0, x1, y1] (default: the whole frame)
 
 [palette]
 paper = "#fbfaf6"

@@ -21,7 +21,7 @@ def test_blind_contour_loads_with_its_values_and_defaults():
     assert style.line.blind.drift == 2.3
     assert style.nib.kind == "chisel"
     assert style.continuity.mode == "one_line_per_subject"
-    assert style.continuity.subjects_order == ("frame", "bubble", "text", "drawing", "shadow")
+    assert style.continuity.subjects_order == ("frame", "tone", "bubble", "text", "drawing", "shadow")
     assert style.background.kind == "none"  # no [background] section
     assert style.output.size == (700, 990)
     assert style.output.scale == 2.0

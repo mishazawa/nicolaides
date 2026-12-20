@@ -38,6 +38,14 @@ Rules for composing a scene:
   detail >= 0.6.
 - Painter's order: subjects are drawn in the style's subjects_order (file order within a
   kind); later is on top and covers what is behind. Put the background things first.
+- Shading is a drawing fill of the band between two of its routes: kind = "scribble"
+  (solid black), "hatching" (thin parallel strokes; angle, gap, cross) or "screentone"
+  (manga dot tone; angle, gap, dot, fade). Grey goes exactly between the two routes.
+  Don't fake grey with zigzags. A fill can also use area = "route" (a closed route; give
+  that route draw = false to keep its edge un-inked). A kind = "tone" subject is a zone of
+  screentone or hatching outlined by hand (points; pattern, fade, outline): grey anywhere,
+  like cut tone film. "background.box" in [overrides] keeps the background inside a box
+  (e.g. an empty caption zone).
 - Use part = head/body/limb/eye and side = left/right so the style's proportions apply.
 - Lettering: A-Z 0-9 . , ! ? ' - : and the heart; lowercase is drawn as uppercase.
 - Coordinates are px in the canvas (default 700x990), x right, y down.
