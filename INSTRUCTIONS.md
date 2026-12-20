@@ -77,12 +77,28 @@ follows = "cat"   # stays under the feet when a style resizes the body
 
 - Subjects: `drawing` (routes the hand follows, in the order a hand would go), `frame`,
   `bubble` (`box`, `tail`, `text`), `text` (`text`, `at`, `size?`), `shadow` (`points`, `width`,
-  `follows?`: the drawing it lies under). The id `background` is reserved.
+  `follows?`: the drawing it lies under), `tone` (a hand-outlined zone of screentone or hatching). The id `background` is reserved.
 - A complete example: `examples/dog.toml` in this plugin's folder.
 - A route is `points` (`[x, y]` or `[x, y, detail]`, detail ≥ 0.6 = fine work: eyes, mouth),
   or a `spiral`, or a `zigzag`. Landmarks are rough on purpose: the hand adds the wobble.
+- Shading inside a form is a `fill` of the band between two routes of the drawing:
+  `{kind = "scribble", between = ["a", "b"]}` is a solid black,
+  `{kind = "hatching", between = ["a", "b"], angle = 45, gap = 4, cross = true}` thin parallel
+  strokes (shaded side of a helmet, a cheek, a wall in half-shadow), and
+  `{kind = "screentone", between = ["a", "b"], gap = 6, dot = 3, fade = true}` manga dot tone
+  (mid grey: a uniform, a wall, a light shaft; `fade` thins it out towards the end of
+  route `a`). Every key but `between` is optional. Draw the two edge routes where the grey
+  should stop: the tone fills exactly the space between them. For a grey stripe between two
+  blacks, use the black areas' inner edges as the tone's edges. Don't fake grey with zigzag
+  routes: they read as teeth.
+- Or outline the grey zone by hand, like cutting tone film: a `tone` subject,
+  `{id = "shaft", kind = "tone", points = [[80, 60], [200, 60], [420, 640], [260, 640]], fade = true}`
+  (`pattern = "hatching"` for hatching; the edge is not inked unless `outline = true`).
+  Inside a drawing the same is `fills = [{kind = "screentone", area = "zone"}]` with a route
+  `{id = "zone", draw = false, points = [...]}`: the zone bounds the fill but is not drawn.
 - `[overrides]` changes style keys for this scene only: `"background.kind" = "none"`,
-  `"line.blind.drift" = 2.0`.
+  `"line.blind.drift" = 2.0`, `"background.box" = [0, 200, 700, 990]` (background only in
+  that box, so a caption zone at the top stays empty).
 - For a frame of a shot, take `[canvas] size` from the project's ratio (16:9 → `[1280, 720]`).
 
 ## Settings (`plugin config nicolaides`)

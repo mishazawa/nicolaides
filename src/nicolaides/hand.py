@@ -103,21 +103,40 @@ def hand_segments(
     landmarks; it starts at the last point of segment k - 1, so the pieces join up. The
     run-on past the very end belongs to the last segment. Empty lists give empty segments.
     """
+    pieces, _ = hand_segments_with_arrivals(segments, line, rng, **tweaks)
+    return pieces
+
+
+def hand_segments_with_arrivals(
+    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: object
+) -> tuple[list[list[Point]], list[int]]:
+    """`hand_segments`, plus for each piece the index of the point where the pen reached
+    the segment's first landmark: the points before it are the travel from the previous
+    segment (0 for the first segment and for empty ones)."""
     landmarks = [mark for segment in segments for mark in segment]
     points, owners = hand_walk(landmarks, line, rng, **tweaks)  # type: ignore[arg-type]
     owner_segment = []
+    first_owner = []
     for k, segment in enumerate(segments):
+        first_owner.append(len(owner_segment))
         owner_segment += [k] * len(segment)
     pieces: list[list[Point]] = [[] for _ in segments]
+    travel = [0] * len(segments)
     for point, owner in zip(points, owners):
-        pieces[owner_segment[owner]].append(point)
+        k = owner_segment[owner]
+        pieces[k].append(point)
+        if owner == first_owner[k]:
+            travel[k] += 1
     last: Point | None = None
-    for piece in pieces:
-        if piece and last is not None:
-            piece.insert(0, last)
+    arrivals = []
+    for k, piece in enumerate(pieces):
+        joined_on = bool(piece) and last is not None
+        if joined_on:
+            piece.insert(0, last)  # type: ignore[arg-type]
         if piece:
             last = piece[-1]
-    return pieces
+        arrivals.append(travel[k] if joined_on else 0)
+    return pieces, arrivals
 
 
 def hand_walk(

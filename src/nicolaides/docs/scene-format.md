@@ -12,16 +12,16 @@ name the place and suggest a fix.
 | `style` | string | none (the caller picks) | Built-in style id (`blind-contour`, `brush-manga`) or a `.toml` path |
 | `seed` | integer | `0` | Same seed + same scene = same drawing. Each subject gets its own RNG `"{seed}:{id}"`, so editing one subject doesn't change the others |
 | `[canvas] size` | `[w, h]` integers | style `output.size` | The coordinate space of all landmarks. Output pixels = size × style `output.scale` |
-| `[overrides]` | table | `{}` | Style keys to change for this scene, dotted: `"line.blind.drift" = 2.0`, `"background.kind" = "none"`. Validated like a style file |
+| `[overrides]` | table | `{}` | Style keys to change for this scene, dotted: `"line.blind.drift" = 2.0`, `"background.kind" = "none"`, `"background.box" = [0, 200, 700, 990]` (background only inside that box, e.g. to keep a caption zone empty). Validated like a style file |
 | `[[subjects]]` | list of tables | required | What to draw, see below |
 
 ## Subjects
 
-Every subject has a unique `id` and a `kind`: `drawing`, `frame`, `bubble`, `text` or `shadow`.
+Every subject has a unique `id` and a `kind`: `drawing`, `frame`, `bubble`, `text`, `shadow` or `tone`.
 The id `background` is reserved (the style's background marks are drawn under that name).
 
 **Draw order** comes from the style's `continuity.subjects_order` (a list of kinds, e.g.
-`["frame", "bubble", "text", "drawing", "shadow"]`): subjects are sorted by kind, file order
+`["frame", "tone", "bubble", "text", "drawing", "shadow"]`): subjects are sorted by kind, file order
 within a kind, kinds not in the list last. If the style has no list, file order is used.
 Later subjects are drawn on top. Change it per scene with
 `[overrides] "continuity.subjects_order" = [...]`.
@@ -31,7 +31,7 @@ Later subjects are drawn on top. Change it per scene with
 | Key | Type | Meaning |
 |---|---|---|
 | `routes` | list of routes, required | Paths the hand moves through, in the order a hand would go |
-| `fills` | list, optional | Solid blacks: `{kind = "scribble", between = ["route_a", "route_b"]}` scribbles back and forth in the band between the two routes as drawn (the edges may run either way, e.g. an ear drawn out and back). Skipped when the style has `fills.solid_black = "none"` |
+| `fills` | list, optional | Fills of the band between two routes of this drawing: `scribble` (solid black), `hatching` or `screentone` (grey). See [Fills](#fills) |
 
 A **route** has an `id` (unique in the drawing), optional `part` and `side`, and exactly one
 of `points`, `spiral`, `zigzag`:
@@ -48,6 +48,9 @@ of `points`, `spiral`, `zigzag`:
   `part` = no transform.
 - `side = "left" | "right"`: `right` gets `1 + asymmetry` (one ear longer than the other);
   the `right` eye is also scaled by `eye_size_ratio`.
+- `draw = false`: the route is not inked. Use it for a zone that only bounds a fill
+  (`area`, below): the hand still runs along it, so the zone's edge wobbles like a cut, but
+  no line shows. It is left out of the one-line routing and of the white-out silhouette.
 
 With `continuity.mode = "one_line_per_subject"` all routes of a drawing are one pen line,
 in route order: the hand travels from the end of one route to the start of the next, and
@@ -55,6 +58,55 @@ the travel line is visible. Order routes so the travel is short and natural; a r
 starts where the previous one ended simply continues it. With `continuity.mode = "free"`
 every route is its own stroke, and the pen also lifts where a route turns sharply back on
 itself (a leg drawn down and up becomes two strokes), so the same scene works in both.
+
+#### Fills
+
+A fill covers either the **band** between two routes of the same drawing
+(`between = ["a", "b"]`), as the hand drew them: the first route, then the second one back
+to its start, closed. The routes may run either way (an ear drawn out and back). Or it
+covers the **zone** one route outlines (`area = "zone"`): the route is taken as closed
+(its last point joins its first). Give exactly one of `between` and `area`. Bands and zones
+may be curved or concave. All marks are hand strokes and none of them goes outside.
+
+| `kind` | What | Keys (all optional except `between`) | Skipped when |
+|---|---|---|---|
+| `scribble` (default) | Solid black: back-and-forth strokes across the band, white shine strokes on top | `between` or `area` | style `fills.solid_black = "none"` |
+| `hatching` | Parallel thin strokes | `angle` (degrees, default style `fills.hatching_angle`), `gap` (px between strokes, default `fills.hatching_gap`), `cross = true` (a second pass at `angle + 90`) | style `fills.hatching = "none"` |
+| `screentone` | A grid of tiny hand-drawn dots, like manga tone | `angle` (grid rotation, default `fills.screentone_angle`, classic 45), `gap` (px between dots, default `fills.screentone_gap`), `dot` (px across a dot, default `fills.screentone_dot`), `fade = true` (dots get fewer and smaller from the start of the first route towards its end: light falloff; for an `area`, from its first point towards the point halfway round) | style `fills.screentone = "none"` |
+
+Angles are counter-clockwise on the page: `0` horizontal, `45` = `/`, `90` vertical,
+`135` = `\`. Hatching stroke width is the style's `fills.hatching_width`. A denser tone is a
+smaller `gap` or a bigger `dot`; dark grey is `cross = true` hatching. Other keys are an error.
+
+```toml
+[[subjects]]
+id = "wall"
+kind = "drawing"
+routes = [
+  {id = "left", points = [[20, 200], [20, 600]]},
+  {id = "right", points = [[120, 200], [110, 600]]},
+  {id = "beam_top", points = [[20, 160], [280, 170]]},
+  {id = "beam_bottom", points = [[20, 190], [280, 196]]},
+]
+fills = [
+  {kind = "screentone", between = ["left", "right"], fade = true},
+  {kind = "hatching", between = ["beam_top", "beam_bottom"], angle = 135, gap = 4, cross = true},
+]
+
+[[subjects]]
+id = "pot"
+kind = "drawing"
+routes = [
+  {id = "body", points = [[420, 380], [600, 380], [630, 500], [580, 620], [450, 620], [400, 500], [420, 380]]},
+  {id = "shade", draw = false, points = [[560, 390], [620, 500], [570, 610], [520, 600], [560, 500]]},
+]
+fills = [{kind = "screentone", area = "shade", gap = 4}]   # grey on the shaded side, no outline
+```
+
+Within a drawing the ink is laid in this order: white-out (styles with `occlusion.mode =
+"whiteout"`), all `scribble` blacks (with their shine), then the `hatching` and
+`screentone` fills in the order listed, then the line work of the routes on top. Fills are
+not counted in `data-lines`.
 
 ### `frame`: the panel border
 
@@ -87,12 +139,48 @@ itself (a leg drawn down and up becomes two strokes), so the same scene works in
 | `width` | number, required | Band width in px, filled with the style's `fills.shadow` (`zigzag` or `scribble`); skipped when it is `"none"` |
 | `follows` | string, optional | The id of a drawing this shadow lies under. Styles change proportions (a smaller body lifts the feet); the shadow then moves and stretches with the drawing's feet, so it stays under them in every style |
 
+### `tone`: a zone of screentone or hatching, outlined by hand
+
+Like a piece of tone film an artist cuts along a hand-drawn outline: grey anywhere on the
+panel (a light shaft, a wall in half-shadow, a stripe of grey across a face), not tied to
+a drawing's routes.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `points` | landmarks, required, at least 3 | The zone's outline, closed automatically. It goes through the hand, so the edge wobbles like a cut |
+| `pattern` | `"screentone"` (default) \| `"hatching"` | What fills the zone |
+| `angle`, `gap` | numbers, optional | As in a drawing fill; default from the style's `[fills]` |
+| `dot`, `fade` | optional, screentone only | As in a drawing fill. `fade` runs from the first point towards the point halfway round the outline |
+| `cross` | optional, hatching only | A second pass at `angle + 90` |
+| `outline` | `true` \| `false` (default) | Ink the zone's edge as a thin line. Off: only the tone shows, like the cut edge of tone film |
+
+Draw order: in styles with `subjects_order` tones come right after the frame, so drawings
+(and their white-out) go over them; in file order, a tone listed after a drawing lies on
+top of it. `data-lines` is 0, or 1 with `outline = true`. Skipped when the style turns
+the pattern off (`fills.screentone` / `fills.hatching = "none"`).
+
+```toml
+[[subjects]]
+id = "light_shaft"
+kind = "tone"
+points = [[80, 60], [200, 60], [420, 640], [260, 640]]
+fade = true          # densest at the hatch, thinning out towards the floor
+
+[[subjects]]
+id = "dark_corner"
+kind = "tone"
+pattern = "hatching"
+cross = true
+points = [[450, 80], [620, 100], [640, 260], [470, 280]]
+```
+
 ## Output
 
 The SVG has one `<g data-subject data-kind data-lines>` per subject, in draw order, after a
 `background` group when the style has a background. `data-lines` counts the pen-down ink
 strokes of the subject's line work (routes, frame, bubble outline, shadow); white-out, shine,
-solid-black scribbles and the lettering inside a bubble are not counted, and a `text`
+fills (scribbles, hatching, screentone), tone zones without an outline and the lettering
+inside a bubble are not counted, and a `text`
 subject counts its letter strokes. So with `one_line_per_subject` every frame, bubble,
 drawing and shadow has `data-lines="1"`.
 

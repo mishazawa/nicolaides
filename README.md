@@ -92,7 +92,7 @@ Each style has two parts:
 | `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free (then it also lifts where a route doubles back). Also the draw order by subject kind |
 | `[lettering]` | Text, which is always legible even in blind styles |
 | `[proportions]` | How far proportions may break: head and body scale, tilt, asymmetry |
-| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows, white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other), wind lines, hatching or screentone |
+| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows; hatching and dot screentone inside a region (`hatching`, `hatching_gap`, `hatching_angle`, `hatching_width`, `screentone`, `screentone_gap`, `screentone_dot`, `screentone_angle`: the defaults for a drawing's `hatching` / `screentone` fills, `"none"` turns a kind off); white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other); a background of wind lines, hatching or screentone, optionally only inside `background.box` |
 | `[palette]`, `[texture]`, `[output]` | Paper, ink, edge roughness, dry-brush gaps, size |
 
 ## Styles

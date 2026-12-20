@@ -14,10 +14,10 @@ the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene for
 `src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the prototype's reference
 picture and `prototypes/` holds throwaway experiments.
 
-Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, solid blacks,
+Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
 line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
 chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+`fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
 one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
@@ -84,10 +84,25 @@ Goal: a human opens any file and edits it without learning a framework.
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
 - **SVG output** carries `data-subject`, `data-kind` and `data-lines` per subject (tests use
   these to check one-line-per-subject), after a `background` group (the id is reserved).
-  `data-lines` = pen-down ink strokes of the line work; white-out, shine, solid-black
-  scribbles and bubble lettering are not counted; a text subject counts its letter strokes.
-- **Within a subject:** white-out, then solid blacks (scribble + shine), then the line work,
-  then lettering. Blacks and white-out use the paths the hand actually drew for the routes.
+  `data-lines` = pen-down ink strokes of the line work; white-out, shine, fills (scribble,
+  hatching, screentone) and bubble lettering are not counted; a text subject counts its letter strokes.
+- **Within a subject:** white-out, then solid blacks (scribble + shine), then hatching and
+  screentone fills in the order listed, then the line work, then lettering. Fills and
+  white-out use the paths the hand actually drew for the routes; in the one-line modes a
+  fill's edges leave out the travel line leading into each route.
+- **Region fills** (`region_fills.py`): the band between two drawn edges is a polygon (edge
+  A + edge B reversed). Hatching lines are clipped exactly to it (concave bands too), drawn
+  by the hand, and the drawn path is cut where it leaves the band; a screentone dot whose
+  drawn path leaves the band is dropped. Inside tests bucket polygon edges by row, so a
+  full-panel tone (~17k dots) composes in about half a second. Defaults come from
+  `[fills] hatching_* / screentone_*`; `"none"` skips a kind. `background.box` limits the
+  background to a box inside the frame.
+- **Zones:** a fill may use `area = "<route>"` (the closed route's outline, split into two
+  halves that make a band) instead of `between`. A route with `draw = false` is not inked,
+  not in the one-line routing and not in the white-out silhouette; the hand still runs
+  along it (closed, firmly steered, no blind drift) so the zone's edge wobbles. The `tone`
+  subject is such a zone on its own (`points`, `pattern`, the fill keys, `outline`), drawn
+  right after the frame in styles with `subjects_order`; `data-lines` 0 unless `outline`.
 - **`occlusion.skip_hidden_lines = false`:** all white-outs go right after the background, so
   subjects hide the background but overlapping subjects show through each other.
 - **`continuity.mode = "free"`:** each route is a stroke and the pen also lifts at hairpin
@@ -102,7 +117,7 @@ Goal: a human opens any file and edits it without learning a framework.
     `lettering.width`, and the travel between glyph strokes is a light hairline. The line has
     its own RNG (`"{seed}:one_line"`), so there an edit changes the whole line.
 - **Draw order comes from the style:** `continuity.subjects_order` lists scene `kind`s
-  (`frame, bubble, text, drawing, shadow`); subjects are sorted by it, file order within a
+  (`frame, tone, bubble, text, drawing, shadow`); subjects are sorted by it, file order within a
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
   also overlap order (later is on top).
 
@@ -112,10 +127,13 @@ Goal: a human opens any file and edits it without learning a framework.
   `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
   (which is only the default); `output.scale` still comes from the style. Background is set by
   the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
-- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow`.
+- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow | tone`.
 - `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
   `side`; helpers `spiral`, `zigzag`.
-  `fills = [{kind = "scribble", between = [route_a, route_b]}]`; skipped when `fills.solid_black = "none"`.
+  `fills = [{kind = "scribble" | "hatching" | "screentone", between = [route_a, route_b], ...}]`:
+  scribble is a solid black (skipped when `fills.solid_black = "none"`); hatching takes
+  `angle`, `gap`, `cross`; screentone `angle`, `gap`, `dot`, `fade` (skipped when
+  `fills.hatching` / `fills.screentone` is `"none"`).
 - `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
 - `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
   `body` from its top center, `limb` stretched in y by `limb_length`, and `side = "right"` gets

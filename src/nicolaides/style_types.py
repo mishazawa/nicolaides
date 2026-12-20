@@ -9,7 +9,7 @@ Defaults are chosen so that a key missing from a built-in style means what its p
 from dataclasses import dataclass, field
 from typing import Any
 
-SCENE_KINDS = ("frame", "bubble", "text", "drawing", "shadow")
+SCENE_KINDS = ("frame", "tone", "bubble", "text", "drawing", "shadow")
 
 
 def choice(default: Any, *values: str) -> Any:
@@ -105,6 +105,15 @@ class Fills:
     scribble_spacing: float = 2.6
     scribble_width: float = 6.0
     shine_strokes: int = 0  # white strokes laid over solid blacks
+    # region fills (drawing fills of kind "hatching" / "screentone"); a fill's own keys win
+    hatching: str = choice("lines", "lines", "none")
+    hatching_gap: float = 5.0  # px between strokes
+    hatching_angle: float = 45.0  # degrees, counter-clockwise on the page (45 = "/")
+    hatching_width: float = 1.7  # ink width of a stroke
+    screentone: str = choice("dots", "dots", "none")
+    screentone_gap: float = 6.0  # px between dots
+    screentone_dot: float = 3.2  # px across a dot
+    screentone_angle: float = 45.0  # grid rotation, degrees
 
 
 @dataclass(frozen=True)
@@ -120,6 +129,7 @@ class Background:
     line_width: tuple[float, float] = (0.9, 1.7)
     row_gap: tuple[float, float] = (9.0, 16.0)
     opacity: tuple[float, float] = (0.55, 0.9)
+    box: tuple[float, float, float, float] | None = None  # x0, y0, x1, y1; None = the whole frame
 
 
 @dataclass(frozen=True)
