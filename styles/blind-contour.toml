@@ -59,8 +59,7 @@ smoothing = 0.03           # how slowly pressure follows (lower = longer swells)
 # ── when the pen may lift ───────────────────────────────────────────────────
 [continuity]
 mode = "one_line_per_subject"   # one_line | one_line_per_subject | free
-lift_between_subjects = true
-subjects_order = ["frame", "bubble", "lettering", "characters", "ground"]
+subjects_order = ["frame", "bubble", "text", "drawing", "shadow"]   # draw (and overlap) order by scene kind
 
 # ── lettering is always legible ─────────────────────────────────────────────
 [lettering]
