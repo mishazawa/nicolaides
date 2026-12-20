@@ -4,17 +4,19 @@ from collections.abc import Callable
 from typing import Any
 
 from .base_types import Landmark
-from .errors import SceneError
+from .errors import SceneError, did_you_mean
 from .glyphs import supported_characters, unsupported_characters
 from .route_helpers import SPIRAL_DETAIL, ZIGZAG_DETAIL, spiral, zigzag
-from .scene_types import Bubble, Drawing, Fill, Frame, Route, Shadow, Subject, Text
+from .scene_types import Bubble, Drawing, Fill, Frame, Route, Shadow, Subject, Text, ToneZone
 from .scene_values import (
+    as_bool,
     as_box,
     as_choice,
     as_detail,
     as_int,
     as_landmarks,
     as_list,
+    as_number,
     as_point,
     as_positive,
     as_string,
@@ -25,7 +27,17 @@ from .scene_values import (
 PARTS = ("head", "body", "limb", "eye")
 SIDES = ("left", "right")
 ALIGNS = ("center", "left")
-FILL_KINDS = ("scribble",)
+FILL_KINDS = ("scribble", "hatching", "screentone")
+FILL_KEYS = {
+    "scribble": ("kind", "between", "area"),
+    "hatching": ("kind", "between", "area", "angle", "gap", "cross"),
+    "screentone": ("kind", "between", "area", "angle", "gap", "dot", "fade"),
+}
+PATTERNS = ("screentone", "hatching")
+TONE_KEYS = {
+    "screentone": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "dot", "fade"),
+    "hatching": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "cross"),
+}
 
 
 def parse_drawing(table: dict[str, Any], path: str) -> Drawing:
@@ -44,7 +56,7 @@ def parse_drawing(table: dict[str, Any], path: str) -> Drawing:
 def parse_route(value: Any, path: str) -> Route:
     """A route with `points`, or one helper (`spiral` / `zigzag`) expanded to landmarks."""
     table = as_table(value, path)
-    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side"), ("id",), path)
+    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side", "draw"), ("id",), path)
     route_id = as_string(table["id"], f"{path}.id")
     path = f'{path} "{route_id}"'
     sources = [key for key in ("points", "spiral", "zigzag") if key in table]
@@ -59,7 +71,8 @@ def parse_route(value: Any, path: str) -> Route:
         points = parse_zigzag(table["zigzag"], f"{path}.zigzag")
     part = as_choice(table["part"], PARTS, f"{path}.part") if "part" in table else None
     side = as_choice(table["side"], SIDES, f"{path}.side") if "side" in table else None
-    return Route(id=route_id, points=points, part=part, side=side)
+    draw = as_bool(table.get("draw", True), f"{path}.draw")
+    return Route(id=route_id, points=points, part=part, side=side, draw=draw)
 
 
 def parse_spiral(value: Any, path: str) -> tuple[Landmark, ...]:
@@ -89,17 +102,60 @@ def parse_zigzag(value: Any, path: str) -> tuple[Landmark, ...]:
 
 
 def parse_fill(value: Any, path: str, route_ids: list[str]) -> Fill:
+    """`between = [a, b]` (the band between two routes) or `area = "zone"` (a closed route)."""
     table = as_table(value, path)
-    check_keys(table, ("kind", "between"), ("between",), path)
     kind = as_choice(table.get("kind", "scribble"), FILL_KINDS, f"{path}.kind")
-    between = as_list(table["between"], f"{path}.between")
-    if len(between) != 2:
-        raise SceneError(f"{path}.between: expected two route ids, got {len(between)} items")
-    names = tuple(as_string(b, f"{path}.between[{i}]") for i, b in enumerate(between))
-    for name in names:
-        if name not in route_ids:
-            raise SceneError(f'{path}.between: no route "{name}" in this drawing; routes: {", ".join(route_ids)}')
-    return Fill(between=(names[0], names[1]), kind=kind)
+    check_keys(table, FILL_KEYS[kind], (), f"{path} ({kind})")
+    sources = [key for key in ("between", "area") if key in table]
+    if len(sources) != 1:
+        raise SceneError(f"{path}: give exactly one of between = [route_a, route_b] or area = route (got {sources or 'none'})")
+    between = None
+    area = None
+    if "between" in table:
+        items = as_list(table["between"], f"{path}.between")
+        if len(items) != 2:
+            raise SceneError(f"{path}.between: expected two route ids, got {len(items)} items")
+        names = tuple(as_route_id(b, f"{path}.between[{i}]", route_ids) for i, b in enumerate(items))
+        between = (names[0], names[1])
+    else:
+        area = as_route_id(table["area"], f"{path}.area", route_ids)
+    return Fill(
+        between=between,
+        area=area,
+        kind=kind,
+        **pattern_values(table, path),
+    )
+
+
+def pattern_values(table: dict[str, Any], path: str) -> dict[str, Any]:
+    """The optional hatching / screentone values of a fill or a tone zone."""
+    return dict(
+        angle=as_number(table["angle"], f"{path}.angle") if "angle" in table else None,
+        gap=as_positive(table["gap"], f"{path}.gap") if "gap" in table else None,
+        cross=as_bool(table.get("cross", False), f"{path}.cross"),
+        dot=as_positive(table["dot"], f"{path}.dot") if "dot" in table else None,
+        fade=as_bool(table.get("fade", False), f"{path}.fade"),
+    )
+
+
+def as_route_id(value: Any, path: str, route_ids: list[str]) -> str:
+    name = as_string(value, path)
+    if name not in route_ids:
+        hint = did_you_mean(name, route_ids)
+        raise SceneError(f'{path}: no route "{name}" in this drawing{hint}; routes: {", ".join(route_ids)}')
+    return name
+
+
+def parse_tone(table: dict[str, Any], path: str) -> ToneZone:
+    pattern = as_choice(table.get("pattern", "screentone"), PATTERNS, f"{path}.pattern")
+    check_keys(table, TONE_KEYS[pattern], ("points",), f"{path} ({pattern})")
+    return ToneZone(
+        id=table["id"],
+        points=as_landmarks(table["points"], f"{path}.points", minimum=3),
+        pattern=pattern,
+        outline=as_bool(table.get("outline", False), f"{path}.outline"),
+        **pattern_values(table, path),
+    )
 
 
 def parse_frame(table: dict[str, Any], path: str) -> Frame:
@@ -170,4 +226,5 @@ SUBJECT_PARSERS: dict[str, Callable[[dict[str, Any], str], Subject]] = {
     "bubble": parse_bubble,
     "text": parse_text,
     "shadow": parse_shadow,
+    "tone": parse_tone,
 }

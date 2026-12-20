@@ -45,6 +45,12 @@ def as_int(value: Any, path: str) -> int:
     return value
 
 
+def as_bool(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise SceneError(f"{path}: expected true or false, got {describe_value(value)}")
+    return value
+
+
 def as_string(value: Any, path: str) -> str:
     if not isinstance(value, str):
         raise SceneError(f"{path}: expected a string, got {describe_value(value)}")

@@ -5,9 +5,14 @@
   may lift the pen draws a doubled-back line (a leg down and up, a zigzag blush) as separate
   strokes instead of a loop. In the one-line modes the routes are joined in order; a route
   that starts where the previous one ended continues it.
-- `drawing_cover` / `solid_blacks`: the white-out and the solid blacks use the paths the
-  hand actually drew for the routes, so a black fills exactly the band between its two inked
+- `drawing_cover` / `drawing_fills`: the white-out and the fills use the paths the hand
+  actually drew for the routes, so a black fills exactly the band between its two inked
   edges (an inker fills between the lines on the paper, not between the landmarks).
+  `drawing_fills` lays every solid black (scribble + shine) first, then the hatching and
+  screentone fills in the order they are listed.
+- `zone_paths` / `zone_edge`: routes with `draw = false` are not inked; the hand still
+  runs along them (closed, firmly steered) so a fill with `area` is clipped to a wobbly,
+  hand-cut zone. A `tone` subject's outline is made the same way.
 - `follow_drawing`: a shadow with `follows` moves with the drawing's feet as the style's
   proportions move them.
 """
@@ -15,18 +20,23 @@
 import dataclasses
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .base_types import InkPath, Landmark, Point
 from .fills import scribble_between, shine_strokes, whiteout
+from .hand import hand_path
+from .region_fills import Dots, Hatch, hatching_between, outline_halves, screentone_between
 from .proportions import transform_routes
-from .scene_types import Drawing, Route, Shadow, Subject
-from .style_types import Style
+from .scene_types import Drawing, Fill, Route, Shadow, Subject, ToneZone
+from .style_types import Fills, Line, Style
 
 HAIRPIN = math.radians(125)  # free mode: the pen lifts where a route turns back more than this
 SAME_POINT = 1.0  # px: a route that starts this close to the previous end continues it
 WHITEOUT_INSET = 1.5
+ZONE_STEER = 0.4  # zone outlines: at least this steering gain ...
+ZONE_MAX_TURN = 0.9  # ... and turn rate (rad per step), so a zone keeps its shape
+ZONE_ERROR = 0.4  # × line.landmark_error
 FEET = 0.08  # landmarks in the lowest 8% of a drawing's height are its feet
 
 
@@ -81,22 +91,106 @@ def drawing_cover(paths: Sequence[Sequence[Point]], style: Style, rng: random.Ra
     return whiteout(paths, style.occlusion, style.palette.white, style.line, rng, inset=WHITEOUT_INSET)
 
 
-def solid_blacks(
-    drawing: Drawing, paths: Sequence[Sequence[Point]], style: Style, rng: random.Random
+def drawing_fills(
+    drawing: Drawing, paths: Mapping[str, Sequence[Point]], style: Style, rng: random.Random
 ) -> list[InkPath]:
-    """Each fill: a scribble across the band between the drawn paths of its two routes,
-    then shine strokes on top. `paths` are in the order of `drawing.routes`."""
+    """The solid blacks, then the hatching and screentone fills. `paths` maps route ids to
+    the paths the hand drew for them (zone routes with `draw = false` included)."""
+    return solid_blacks(drawing, paths, style, rng) + grey_fills(drawing, paths, style, rng)
+
+
+def solid_blacks(
+    drawing: Drawing, paths: Mapping[str, Sequence[Point]], style: Style, rng: random.Random
+) -> list[InkPath]:
+    """Each scribble fill: a scribble across its band, then shine strokes on top. Nothing
+    when `fills.solid_black = "none"`."""
     if style.fills.solid_black == "none":
         return []
-    by_id = {route.id: path for route, path in zip(drawing.routes, paths)}
     ink, white = style.palette.ink, style.palette.white
     result: list[InkPath] = []
     for fill in drawing.fills:
-        a = list(by_id[fill.between[0]])
-        b = same_direction(a, by_id[fill.between[1]])
+        if fill.kind != "scribble":
+            continue
+        a, b = band_edges(paths, fill)
         result += scribble_between(a, b, style.fills, style.nib, style.pressure, ink, style.line, rng)
         result += shine_strokes(a, b, style.fills, style.nib, style.pressure, white, style.line, rng)
     return result
+
+
+def grey_fills(
+    drawing: Drawing, paths: Mapping[str, Sequence[Point]], style: Style, rng: random.Random
+) -> list[InkPath]:
+    """Hatching and screentone fills, in the order listed."""
+    result: list[InkPath] = []
+    for fill in drawing.fills:
+        if fill.kind in ("hatching", "screentone"):
+            a, b = band_edges(paths, fill)
+            result += grey_marks(fill.kind, fill, a, b, style, rng)
+    return result
+
+
+def grey_marks(
+    pattern: str, values: Fill | ToneZone, a: Sequence[Point], b: Sequence[Point], style: Style,
+    rng: random.Random,
+) -> list[InkPath]:
+    """Hatching or screentone in the band between `a` and `b`; nothing when the style says
+    `fills.hatching = "none"` / `fills.screentone = "none"`."""
+    ink = style.palette.ink
+    if pattern == "hatching" and style.fills.hatching != "none":
+        hatch = resolved_hatch(values, style.fills)
+        return hatching_between(a, b, hatch, style.nib, style.pressure, ink, style.line, rng)
+    if pattern == "screentone" and style.fills.screentone != "none":
+        dots = resolved_dots(values, style.fills)
+        return screentone_between(a, b, dots, style.nib, style.pressure, ink, style.line, rng)
+    return []
+
+
+def band_edges(paths: Mapping[str, Sequence[Point]], fill: Fill) -> tuple[list[Point], list[Point]]:
+    """A fill's two edges, running the same way: its two routes (`between`), or the two
+    halves of its closed zone route (`area`)."""
+    if fill.area is not None:
+        return outline_halves(paths[fill.area])
+    assert fill.between is not None
+    a = list(paths[fill.between[0]])
+    return a, same_direction(a, paths[fill.between[1]])
+
+
+def zone_paths(routes: Sequence[Route], line: Line, rng: random.Random) -> dict[str, list[Point]]:
+    """Hand paths of the routes that are not inked (`draw = false`): closed, sighted, no
+    run-on past the end. They only bound fills."""
+    return {route.id: zone_edge(route.points, line, rng) for route in routes if not route.draw}
+
+
+def zone_edge(points: Sequence[Landmark], line: Line, rng: random.Random) -> list[Point]:
+    """A closed zone outline as the hand cuts it, ending back at its start: the style's
+    step and wandering, but steered firmly (corners stay corners), smaller misses, no blind
+    drift and no run-on past the end."""
+    marks = list(points)
+    if marks and (marks[0].x, marks[0].y) != (marks[-1].x, marks[-1].y):
+        marks.append(marks[0])
+    return hand_path(
+        marks, line, rng,
+        steer=max(line.steer, ZONE_STEER), max_turn=max(line.max_turn, ZONE_MAX_TURN),
+        landmark_error=line.landmark_error * ZONE_ERROR, overshoot=(0.0, 0.0), blind=False,
+    )
+
+
+def resolved_hatch(values: Fill | ToneZone, fills: Fills) -> Hatch:
+    return Hatch(
+        angle=fills.hatching_angle if values.angle is None else values.angle,
+        gap=fills.hatching_gap if values.gap is None else values.gap,
+        width=fills.hatching_width,
+        cross=values.cross,
+    )
+
+
+def resolved_dots(values: Fill | ToneZone, fills: Fills) -> Dots:
+    return Dots(
+        angle=fills.screentone_angle if values.angle is None else values.angle,
+        gap=fills.screentone_gap if values.gap is None else values.gap,
+        dot=fills.screentone_dot if values.dot is None else values.dot,
+        fade=values.fade,
+    )
 
 
 def same_direction(a: Sequence[Point], b: Sequence[Point]) -> list[Point]:

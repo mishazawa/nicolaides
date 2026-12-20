@@ -25,7 +25,7 @@ do = [
 dont = [
   "no geometric primitives, no symmetry, no mirrored parts",
   "no connecting lines between different subjects",
-  "no fills except scribble/zigzag made by the same line",
+  "no solid blacks: shade with zigzags, hatching or screentone made by the same hand",
 ]
 
 # ── the hand: how a single line moves ───────────────────────────────────────
@@ -59,7 +59,7 @@ smoothing = 0.03           # how slowly pressure follows (lower = longer swells)
 # ── when the pen may lift ───────────────────────────────────────────────────
 [continuity]
 mode = "one_line_per_subject"   # one_line | one_line_per_subject | free
-subjects_order = ["frame", "bubble", "text", "drawing", "shadow"]   # draw (and overlap) order by scene kind
+subjects_order = ["frame", "tone", "bubble", "text", "drawing", "shadow"]   # draw (and overlap) order by scene kind
 
 # ── lettering is always legible ─────────────────────────────────────────────
 [lettering]
@@ -84,6 +84,14 @@ eye_size_ratio = 1.4       # big eye / small eye
 [fills]
 shadow = "zigzag"          # zigzag | scribble | none
 solid_black = "none"       # this style keeps everything line-only
+hatching = "lines"         # hatching is line work too: lines | none
+hatching_gap = 6           # px between strokes: open, airy hatching
+hatching_angle = 45        # degrees, counter-clockwise on the page: 45 = "/", 135 = "\"
+hatching_width = 1.6       # chisel nib: thinner along the nib angle, thicker across it
+screentone = "dots"        # dots | none
+screentone_gap = 7         # px between dots
+screentone_dot = 3.0       # px across a dot
+screentone_angle = 45      # grid rotation, degrees
 
 [occlusion]
 mode = "none"              # transparent overlaps are part of the look here
