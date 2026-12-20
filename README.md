@@ -13,8 +13,9 @@ The name comes from Kimon Nicolaïdes (*The Natural Way to Draw*) and his blind-
 exercises: you draw without looking at the paper, the pen never leaves it, and the
 proportions drift.
 
-> **Status: design stage.** There is no code yet. For now the repo holds the style
-> format and two styles taken from the first experiments.
+> **Status: design stage.** The engine isn't written yet. For now the repo holds the style
+> format, two styles taken from the first experiments, and the throwaway
+> [prototypes](prototypes/) those styles came from.
 
 ## Idea
 
