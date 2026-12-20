@@ -47,6 +47,15 @@ def load_style(name_or_path: str) -> Style:
     return with_default_id(style, name_or_path)
 
 
+def style_source(name_or_path: str) -> str:
+    """The TOML text of a built-in style or a style file (validated by loading it first)."""
+    load_style(name_or_path)
+    path = Path(name_or_path)
+    if name_or_path.endswith(".toml") or path.is_file():
+        return path.read_text(encoding="utf-8")
+    return resources.files(BUILTIN_PACKAGE).joinpath(f"{name_or_path}.toml").read_text("utf-8")
+
+
 def with_default_id(style: Style, fallback_id: str) -> Style:
     """The style with meta.id set to `fallback_id` when the file left it empty."""
     if style.meta.id:

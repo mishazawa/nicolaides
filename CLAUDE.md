@@ -10,7 +10,7 @@ for the idea and the style format.
 
 **Status:** the engine is being written. Built-in styles live in `src/nicolaides/styles/*.toml`
 (the knob spec; the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene
-format is in `docs/scene-format.md`, `docs/dog-one-line.png` is the reference picture and
+format is in `src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the reference picture and
 `prototypes/` holds throwaway experiments.
 Sections below marked *(target)* describe the agreed design; update them once the code exists.
 
@@ -83,7 +83,7 @@ Goal: a human opens any file and edits it without learning a framework.
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
   also overlap order (later is on top).
 
-### Scene format (full reference for agents: `docs/scene-format.md`)
+### Scene format (full reference for agents: `src/nicolaides/docs/scene-format.md`)
 
 - Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
   `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`

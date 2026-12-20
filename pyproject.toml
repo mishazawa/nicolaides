@@ -6,7 +6,8 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-  "mcp>=1.2",   # only nicolaides.mcp_server imports it; the core is stdlib-only
+  "mcp>=2.0,<3",      # only nicolaides.mcp_server imports it; the core is stdlib-only
+  "resvg-py>=0.5",    # only nicolaides.png imports it: SVG -> PNG with feTurbulence filters
 ]
 
 [project.scripts]

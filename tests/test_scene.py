@@ -10,7 +10,7 @@ from nicolaides.scene import canvas_size, draw_order, frame_box, load_scene, par
 from nicolaides.style import apply_overrides, load_style
 from nicolaides.types import Bubble, Drawing, Frame, Landmark, Shadow, Text
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "scene-format.md"
+DOCS = Path(__file__).resolve().parent.parent / "src" / "nicolaides" / "docs" / "scene-format.md"
 
 MINIMAL = """
 [[subjects]]
@@ -22,7 +22,7 @@ routes = [{id = "a", points = [[0, 0], [10, 10, 0.8]]}]
 
 def doc_example() -> str:
     match = re.search(r"## Example\s+```toml\n(.*?)```", DOCS.read_text(), re.DOTALL)
-    assert match, "docs/scene-format.md has no example"
+    assert match, "scene-format.md has no example"
     return match.group(1)
 
 

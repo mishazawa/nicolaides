@@ -1,9 +1,10 @@
 """Load and validate scenes; resolve what depends on the style (canvas, frame, draw order).
 
-The format is documented in docs/scene-format.md.
+The format is documented in src/nicolaides/docs/scene-format.md.
 """
 
 import tomllib
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -117,3 +118,8 @@ def draw_order(subjects: tuple[Subject, ...], style: Style) -> tuple[Subject, ..
     indexed = list(enumerate(subjects))
     indexed.sort(key=lambda pair: (rank.get(pair[1].kind, len(order)), pair[0]))
     return tuple(subject for _, subject in indexed)
+
+
+def scene_format_doc() -> str:
+    """The scene format reference (docs/scene-format.md shipped inside the package)."""
+    return resources.files("nicolaides").joinpath("docs/scene-format.md").read_text("utf-8")

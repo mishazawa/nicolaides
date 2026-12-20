@@ -1,0 +1,129 @@
+"""Ink: lay a width profile along a hand path and emit it as filled polygons.
+
+Width = nib × pressure × end taper. Ink is always emitted in chunks of ~70 points that
+overlap their neighbours, because one polygon for a long self-crossing line leaves holes
+where it crosses itself under the even-odd/nonzero rule (hard rule 5, `chisel` in oneline2).
+
+Nib kinds (`nib.kind`):
+- `taper` (brushonly `Pen.ink`): base width × pressure; long thin-ins and thin-outs, the
+  `end_taper` fractions each randomized ×0.6–1.4 per line.
+- `chisel` (oneline2 `chisel`): base width × (min_ratio .. max_ratio by the direction of travel
+  against the nib `angle`) × pressure; `end_taper` as given.
+- `round`: base width × pressure, no direction term; short rounded ends from `end_taper`.
+
+Pressure (`[pressure]`): each step, with chance `change_chance`, the hand picks a new target
+pressure in `range` (oneline2). Pressure follows the target at rate `smoothing` and also
+wobbles by gauss(0, smoothing × change_chance) per step, clamped to `range`. So
+blind-contour (change_chance 0.012) gets long slow swells, and brush-manga (change_chance 1)
+gets brushonly's per-step gaussian random walk (sd 0.04, clamped to 0.65–1.25).
+"""
+
+import math
+import random
+from collections.abc import Sequence
+
+from .base_types import InkPath, Point
+from .style_types import Nib, Pressure
+
+CHUNK = 70  # points per polygon
+CHUNK_OVERLAP = 2  # points shared with each neighbouring chunk
+TAPER_RANDOM = (0.6, 1.4)  # taper nib: end_taper fractions randomized by this factor
+TAPER_FLOOR = {"taper": 0.08, "chisel": 0.12, "round": 0.35}  # thinnest end, × width
+TAPER_POWER = {"taper": 0.6, "chisel": 0.6, "round": 0.5}
+CHISEL_SPAN = 2  # chisel direction is measured over i-2 .. i+2
+
+
+def ink_line(
+    points: Sequence[Point],
+    nib: Nib,
+    pressure: Pressure,
+    color: str,
+    rng: random.Random,
+    *,
+    width: float | None = None,
+    opacity: float = 1.0,
+    end_taper: tuple[float, float] | None = None,
+) -> list[InkPath]:
+    """Ink along a hand path, as overlapping polygon chunks.
+
+    `width` overrides `nib.base_width` and `end_taper` overrides `nib.end_taper` for one line
+    (fills, lettering, background). Fewer than 2 points make no ink.
+    """
+    if len(points) < 2:
+        return []
+    base = nib.base_width if width is None else width
+    taper_in, taper_out = nib.end_taper if end_taper is None else end_taper
+    if nib.kind == "taper":
+        taper_in *= rng.uniform(*TAPER_RANDOM)
+        taper_out *= rng.uniform(*TAPER_RANDOM)
+    pressures = pressure_profile(len(points), pressure, rng)
+    half_widths = []
+    for i in range(len(points)):
+        taper = end_taper_factor(i, len(points), taper_in, taper_out, nib.kind)
+        half_widths.append(base * nib_factor(points, i, nib) * pressures[i] * taper / 2)
+    return chunked_polygons(points, half_widths, color, opacity)
+
+
+def pressure_profile(count: int, pressure: Pressure, rng: random.Random) -> list[float]:
+    """Pressure at each of `count` steps (see the module docstring)."""
+    low, high = pressure.range
+    current = min(high, max(low, 1.0))
+    target = current
+    wobble = pressure.smoothing * pressure.change_chance
+    values = []
+    for _ in range(count):
+        if rng.random() < pressure.change_chance:
+            target = rng.uniform(low, high)
+        current += (target - current) * pressure.smoothing + rng.gauss(0, wobble)
+        current = min(high, max(low, current))
+        values.append(current)
+    return values
+
+
+def nib_factor(points: Sequence[Point], i: int, nib: Nib) -> float:
+    """Width multiplier from the nib shape at point i (1 for taper and round nibs)."""
+    if nib.kind != "chisel":
+        return 1.0
+    n = len(points)
+    a = points[max(0, i - CHISEL_SPAN)]
+    b = points[min(n - 1, i + CHISEL_SPAN)]
+    direction = math.atan2(b[1] - a[1], b[0] - a[0])
+    across = abs(math.sin(direction - math.radians(nib.angle)))
+    return nib.min_ratio + (nib.max_ratio - nib.min_ratio) * across
+
+
+def end_taper_factor(i: int, count: int, taper_in: float, taper_out: float, kind: str) -> float:
+    """Width multiplier for thinning in at the start and out at the end of a line."""
+    t = i / (count - 1)
+    ramp_in = t / taper_in if taper_in > 0 else 1.0
+    ramp_out = (1 - t) / taper_out if taper_out > 0 else 1.0
+    ramp = min(1.0, ramp_in, ramp_out)
+    return max(TAPER_FLOOR[kind], ramp) ** TAPER_POWER[kind]
+
+
+def chunked_polygons(
+    points: Sequence[Point], half_widths: Sequence[float], color: str, opacity: float
+) -> list[InkPath]:
+    """Outline polygons of ~CHUNK points each, overlapping so joins and crossings stay solid."""
+    n = len(points)
+    paths = []
+    for start in range(0, n - 1, CHUNK):
+        left: list[Point] = []
+        right: list[Point] = []
+        for i in range(max(0, start - CHUNK_OVERLAP), min(n, start + CHUNK + CHUNK_OVERLAP)):
+            nx, ny = unit_normal(points, i)
+            px, py = points[i]
+            w = half_widths[i]
+            left.append((px + nx * w, py + ny * w))
+            right.append((px - nx * w, py - ny * w))
+        paths.append(InkPath(tuple(left + right[::-1]), color, opacity))
+    return paths
+
+
+def unit_normal(points: Sequence[Point], i: int) -> Point:
+    """The unit normal of the path at point i (from its neighbours)."""
+    a = points[max(0, i - 1)]
+    b = points[min(len(points) - 1, i + 1)]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy) or 1.0
+    return (-dy / length, dx / length)

@@ -1,4 +1,4 @@
-"""The scene as plain frozen dataclasses. The format is documented in docs/scene-format.md."""
+"""The scene as plain frozen dataclasses. The format is documented in src/nicolaides/docs/scene-format.md."""
 
 from dataclasses import dataclass, field
 from typing import Any, Literal

@@ -1,0 +1,148 @@
+"""The hand: the single way to make a line (hard rule 1).
+
+A pen moves in small steps through rough landmarks, like a hand does: it has inertia
+(a heading that turns gradually), wandering curvature, misses each landmark a little and
+keeps going a bit past the end. In blind styles an error builds up along the route because
+the eye never checks the paper.
+
+Unifies `Pen.path` (prototypes/brushonly.py) and `hand` (prototypes/oneline2.py).
+
+Style keys (`[line]`, `[line.blind]`) and how they map to the prototypes:
+
+- `step`: px per pen step. Fine points (detail >= 0.6) move `step * blind.detail_step_factor`
+  (oneline2: 0.6).
+- `steer`: steering gain *at the default landmark detail 0.3*. The gain toward a landmark is
+  `steer * detail / 0.3`, so finer landmarks are followed more tightly. This reproduces both
+  prototypes: brushonly used a fixed `gain = 0.14` with no detail (landmarks default to 0.3,
+  so brush-manga's `steer = 0.14` gives 0.14), and oneline2 used `gain = detail` directly
+  (blind-contour's `steer = 0.30` gives gain 0.3 at detail 0.3, 0.9 at detail 0.9).
+  On top of that the pen steers harder when close to the landmark (`0.6 * min(1, 6*step/d)^2`),
+  so it does not orbit a landmark it is about to reach.
+- `curvature_noise`: sd of the random change of curvature per step.
+- `landmark_error`: sd in px of the miss per landmark; fine points miss less (× 0.45, oneline2's
+  0.6 vs 1.35).
+- `overshoot`: (min, max) px the pen keeps going past the last landmark.
+- `max_turn`: largest heading change per step from steering, in radians.
+- `blind.drift`: sd in px of new drift added at each landmark (0 = sighted drawing).
+- `blind.memory`: how much of the accumulated drift is kept from one landmark to the next.
+  Fine points keep at most 0.8 of it (oneline2), so the hand "re-finds" the face.
+- `blind.detail_factor`: drift multiplier on fine points.
+
+Landmark detail levels: < 0.6 normal, >= 0.6 fine work (slower, less drift and error),
+>= 1.0 (`SIGHTED`) the hand looks at the paper: no drift at all on that landmark. Lettering
+landmarks in one-line mode are marked sighted so text stays legible (hard rule 3).
+"""
+
+import math
+import random
+from collections.abc import Sequence
+
+from .base_types import Landmark, Point
+from .style_types import Line
+
+DEFAULT_DETAIL = 0.3  # the detail at which the steering gain equals `line.steer`
+FINE_DETAIL = 0.6  # detail >= this: fine work (eyes, mouth)
+SIGHTED = 1.0  # detail >= this: the eye checks the paper, no blind drift
+
+FINE_ERROR_FACTOR = 0.45  # landmark error on fine points (oneline2: 0.6 vs 1.35)
+FINE_MEMORY = 0.8  # drift memory on fine points (oneline2)
+START_HEADING_SD = 0.25  # rad of random error in the first heading (brushonly)
+CURVATURE_DECAY = 0.88  # curvature persistence per step while steering (brushonly)
+OVERSHOOT_CURVATURE_DECAY = 0.9  # curvature persistence while running past the end
+CLOSE_STEER = 0.6  # extra gain when close to a landmark (brushonly)
+CLOSE_RANGE = 6.0  # "close" = within this many steps
+ARRIVE = 2.2  # a landmark is reached within ARRIVE steps (brushonly)
+FINE_ARRIVE = 1.2  # ... or FINE_ARRIVE steps on fine points (oneline2)
+MAX_STEPS_PER_LANDMARK = 4000
+
+
+def hand_path(
+    landmarks: Sequence[Landmark],
+    line: Line,
+    rng: random.Random,
+    *,
+    step: float | None = None,
+    steer: float | None = None,
+    noise: float | None = None,
+    landmark_error: float | None = None,
+    overshoot: tuple[float, float] | None = None,
+    max_turn: float | None = None,
+    blind: bool = True,
+) -> list[Point]:
+    """The points a hand's pen passes through on its way along `landmarks`.
+
+    Keyword arguments override the matching `line` key for one call (fills, lettering and
+    background strokes use their own handling). `blind=False` turns blind drift off for the
+    call; lettering always passes it.
+    """
+    if not landmarks:
+        return []
+    step = line.step if step is None else step
+    steer = line.steer if steer is None else steer
+    noise = line.curvature_noise if noise is None else noise
+    error = line.landmark_error if landmark_error is None else landmark_error
+    overshoot = line.overshoot if overshoot is None else overshoot
+    max_turn = line.max_turn if max_turn is None else max_turn
+    drift = line.blind.drift if blind else 0.0
+
+    targets = aimed_targets(landmarks, line, drift, error, rng)
+    position = (targets[0].x, targets[0].y)
+    if len(targets) < 2:
+        return [position]
+
+    first = targets[1]
+    heading = math.atan2(first.y - position[1], first.x - position[0])
+    heading += rng.gauss(0, START_HEADING_SD)
+    points = [position]
+    curvature = 0.0
+    for target in targets[1:]:
+        fine = target.detail >= FINE_DETAIL
+        stride = step * line.blind.detail_step_factor if fine else step
+        arrive = step * (FINE_ARRIVE if fine else ARRIVE)
+        gain = steer * target.detail / DEFAULT_DETAIL
+        for _ in range(MAX_STEPS_PER_LANDMARK):
+            distance = math.dist(position, (target.x, target.y))
+            if distance < arrive:
+                break
+            bearing = math.atan2(target.y - position[1], target.x - position[0])
+            error_angle = (bearing - heading + math.pi) % (2 * math.pi) - math.pi
+            curvature = curvature * CURVATURE_DECAY + rng.gauss(0, noise)
+            pull = gain + CLOSE_STEER * min(1.0, step * CLOSE_RANGE / distance) ** 2
+            turn = max(-max_turn, min(max_turn, error_angle * pull))
+            heading += turn + curvature
+            position = (position[0] + stride * math.cos(heading), position[1] + stride * math.sin(heading))
+            points.append(position)
+
+    run_on = rng.uniform(*overshoot)
+    for _ in range(int(run_on / step)):
+        curvature = curvature * OVERSHOOT_CURVATURE_DECAY + rng.gauss(0, noise)
+        heading += curvature
+        position = (position[0] + step * math.cos(heading), position[1] + step * math.sin(heading))
+        points.append(position)
+    return points
+
+
+def aimed_targets(
+    landmarks: Sequence[Landmark], line: Line, drift: float, error: float, rng: random.Random
+) -> list[Landmark]:
+    """Where the hand actually aims: each landmark plus accumulated blind drift and a miss."""
+    drift_x = drift_y = 0.0
+    targets = []
+    for mark in landmarks:
+        fine = mark.detail >= FINE_DETAIL
+        if drift > 0 and mark.detail < SIGHTED:
+            memory = min(line.blind.memory, FINE_MEMORY) if fine else line.blind.memory
+            spread = drift * (line.blind.detail_factor if fine else 1.0)
+            drift_x = drift_x * memory + rng.gauss(0, spread)
+            drift_y = drift_y * memory + rng.gauss(0, spread)
+        miss = error * (FINE_ERROR_FACTOR if fine else 1.0)
+        offset_x, offset_y = (0.0, 0.0) if mark.detail >= SIGHTED else (drift_x, drift_y)
+        x = mark.x + offset_x + rng.gauss(0, miss)
+        y = mark.y + offset_y + rng.gauss(0, miss)
+        targets.append(Landmark(x, y, mark.detail))
+    return targets
+
+
+def landmarks_from_points(points: Sequence[Point], detail: float = DEFAULT_DETAIL) -> list[Landmark]:
+    """Plain points as landmarks of one detail level."""
+    return [Landmark(x, y, detail) for x, y in points]
