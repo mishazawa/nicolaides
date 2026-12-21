@@ -1,0 +1,229 @@
+# The Czechoslovak five-legger (ceskoslovensky petinoh): beret, moustache, boots, a flag in the tail.
+#   nicolaides render examples/petinoh.toml -o petinoh.png
+# File order is back to front: tail, flag, far legs, near legs, body, mug, head.
+
+style = "brush-manga"
+seed = 5
+
+[canvas]
+size = [1000, 900]
+
+[overrides]
+"background.box" = [42, 42, 958, 640]
+"line.landmark_error" = 2.0
+"occlusion.whiteout_row" = 1.8
+
+[[subjects]]
+id = "frame"
+kind = "frame"
+
+[[subjects]]
+id = "ground"
+kind = "shadow"
+points = [[255, 722], [800, 722]]
+width = 22
+
+[[subjects]]
+id = "tail"
+kind = "drawing"
+routes = [
+  {id = "tail", points = [[800, 440], [850, 462], [905, 440], [918, 395], [885, 368], [850, 385], [858, 415], [890, 418]]},
+]
+
+[[subjects]]
+id = "flag"
+kind = "drawing"
+routes = [
+  {id = "pole", points = [[874, 520], [875, 450], [875, 380], [874, 310], [874, 240], [873, 170], [872, 88]]},
+  {id = "top", points = [[870, 112], [800, 102], [730, 118], [645, 108]]},
+  {id = "fly", points = [[645, 108], [638, 145], [642, 180], [638, 215], [645, 248]]},
+  {id = "bottom", points = [[645, 248], [730, 260], [800, 246], [870, 256]]},
+  {id = "middle", points = [[642, 180], [705, 190], [775, 182]]},
+  {id = "wedge", points = [[870, 112], [820, 146], [768, 182], [820, 220], [870, 256], [871, 184], [870, 112]]},
+]
+fills = [
+  {kind = "hatching", between = ["middle", "bottom"], angle = 45, gap = 5},
+  {kind = "scribble", area = "wedge"},
+]
+
+[[subjects]]
+id = "leg_2"
+kind = "drawing"
+routes = [
+  {id = "shaft", points = [[412, 520], [409, 590], [413, 640], [467, 640], [471, 590], [468, 520]]},
+  {id = "boot", points = [[411, 638], [412, 672], [390, 680], [384, 698], [420, 703], [466, 702], [468, 672], [469, 638], [411, 638]]},
+]
+fills = [
+  {kind = "scribble", area = "boot"},
+  {kind = "screentone", area = "shaft", gap = 6},
+]
+
+[[subjects]]
+id = "leg_4"
+kind = "drawing"
+routes = [
+  {id = "shaft", points = [[628, 520], [625, 590], [629, 640], [683, 640], [687, 590], [684, 520]]},
+  {id = "boot", points = [[627, 638], [628, 672], [606, 680], [600, 698], [636, 703], [682, 702], [684, 672], [685, 638], [627, 638]]},
+]
+fills = [
+  {kind = "scribble", area = "boot"},
+  {kind = "screentone", area = "shaft", gap = 6},
+]
+
+[[subjects]]
+id = "leg_1"
+kind = "drawing"
+routes = [
+  {id = "shaft", points = [[304, 520], [301, 590], [305, 658], [359, 658], [363, 590], [360, 520]]},
+  {id = "boot", points = [[303, 656], [304, 690], [282, 698], [276, 716], [312, 721], [358, 720], [360, 690], [361, 656], [303, 656]]},
+]
+fills = [
+  {kind = "scribble", area = "boot"},
+]
+
+[[subjects]]
+id = "leg_3"
+kind = "drawing"
+routes = [
+  {id = "shaft", points = [[520, 520], [517, 590], [521, 658], [575, 658], [579, 590], [576, 520]]},
+  {id = "boot", points = [[519, 656], [520, 690], [498, 698], [492, 716], [528, 721], [574, 720], [576, 690], [577, 656], [519, 656]]},
+]
+fills = [
+  {kind = "scribble", area = "boot"},
+]
+
+[[subjects]]
+id = "leg_5"
+kind = "drawing"
+routes = [
+  {id = "shaft", points = [[736, 520], [733, 590], [737, 658], [791, 658], [795, 590], [792, 520]]},
+  {id = "boot", points = [[735, 656], [736, 690], [714, 698], [708, 716], [744, 721], [790, 720], [792, 690], [793, 656], [735, 656]]},
+]
+fills = [
+  {kind = "scribble", area = "boot"},
+]
+
+[[subjects]]
+id = "body"
+kind = "drawing"
+routes = [
+  {id = "outline", points = [[250, 467], [262, 380], [340, 322], [470, 302], [620, 298], [750, 322], [830, 390], [845, 473], [815, 529], [720, 560], [560, 570], [400, 564], [290, 536], [250, 467]]},
+  {id = "belly", draw = false, points = [[330, 542], [450, 542], [600, 542], [730, 529], [832, 467], [808, 526], [718, 555], [560, 564], [400, 559]]},
+  {id = "patch", points = [[640, 345], [700, 335], [752, 365], [745, 420], [690, 432], [650, 400], [640, 345]]},
+  {id = "fur1", zigzag = {from = [440, 412], to = [478, 418], width = 18, count = 3}},
+  {id = "fur2", zigzag = {from = [540, 462], to = [578, 466], width = 18, count = 3}},
+  {id = "fur3", zigzag = {from = [520, 366], to = [556, 370], width = 16, count = 3}},
+]
+fills = [
+  {kind = "screentone", area = "belly", gap = 6},
+  {kind = "hatching", area = "patch", angle = 135, gap = 6, cross = true},
+]
+
+[[subjects]]
+id = "mug"
+kind = "drawing"
+routes = [
+  {id = "handle", points = [[598, 240, 0.6], [626, 240, 0.6], [630, 278, 0.6], [598, 284, 0.6]]},
+  {id = "glass", points = [[530, 232, 0.6], [533, 304, 0.6], [566, 308, 0.6], [598, 303, 0.6], [600, 232, 0.6]]},
+  {id = "foam", points = [[526, 236, 0.6], [518, 218, 0.6], [534, 206, 0.6], [550, 210, 0.6], [564, 198, 0.6], [582, 206, 0.6], [602, 208, 0.6], [610, 226, 0.6], [598, 238, 0.6], [576, 232, 0.6], [560, 242, 0.6], [542, 232, 0.6], [526, 236, 0.6]]},
+  {id = "beer", draw = false, points = [[534, 250], [597, 250], [595, 300], [537, 300]]},
+]
+fills = [
+  {kind = "screentone", area = "beer", gap = 5},
+]
+
+[[subjects]]
+id = "head"
+kind = "drawing"
+routes = [
+  {id = "ear", points = [[345, 300], [385, 280], [408, 315], [390, 360], [352, 362]]},
+  {id = "skull", points = [[150, 280], [130, 350], [132, 420], [170, 470], [250, 490], [330, 460], [364, 390], [352, 300], [300, 262], [220, 258], [150, 280]]},
+  {id = "eye_l_rim", points = [[195, 292, 0.6], [172, 315, 0.6], [178, 350, 0.6], [202, 358, 0.6], [222, 335, 0.6], [216, 302, 0.6], [195, 292, 0.6]]},
+  {id = "eye_l", spiral = {center = [192, 332], radius = 10, turns = 4}},
+  {id = "eye_r_rim", points = [[262, 284, 0.6], [236, 310, 0.6], [240, 350, 0.6], [270, 362, 0.6], [298, 340, 0.6], [292, 300, 0.6], [262, 284, 0.6]]},
+  {id = "eye_r", spiral = {center = [258, 330], radius = 13, turns = 5}},
+  {id = "moustache", points = [[196, 400], [150, 396], [112, 412], [92, 398], [100, 434], [150, 440], [196, 420], [250, 444], [312, 436], [330, 398], [300, 412], [250, 394], [196, 400]]},
+  {id = "mouth", points = [[172, 452, 0.6], [200, 466, 0.6], [236, 456, 0.6]]},
+  {id = "nose", points = [[186, 350, 0.6], [158, 358, 0.6], [148, 384, 0.6], [166, 406, 0.6], [200, 408, 0.6], [224, 392, 0.6], [220, 364, 0.6], [186, 350, 0.6]]},
+  {id = "blush", points = [[310, 376, 0.7], [302, 392, 0.7], [320, 376, 0.7], [312, 394, 0.7], [330, 378, 0.7], [322, 394, 0.7]]},
+]
+fills = [
+  {kind = "scribble", area = "moustache"},
+]
+
+[[subjects]]
+id = "nose_top"
+kind = "drawing"
+routes = [
+  {id = "nose", points = [[186, 350, 0.6], [158, 358, 0.6], [148, 384, 0.6], [166, 406, 0.6], [200, 408, 0.6], [224, 392, 0.6], [220, 364, 0.6], [186, 350, 0.6]]},
+  {id = "shine", points = [[166, 376, 0.7], [172, 366, 0.7], [184, 362, 0.7]]},
+]
+
+[[subjects]]
+id = "beret"
+kind = "drawing"
+routes = [
+  {id = "stem", points = [[262, 190, 0.6], [266, 162, 0.6], [274, 162, 0.6], [273, 190, 0.6]]},
+  {id = "beret", points = [[140, 288], [112, 250], [140, 212], [210, 188], [290, 184], [362, 212], [384, 256], [356, 298], [290, 268], [210, 266], [140, 288]]},
+]
+fills = [
+  {kind = "scribble", area = "beret"},
+]
+
+[[subjects]]
+id = "bubble"
+kind = "bubble"
+box = [400, 74, 606, 182]
+tail = [392, 236]
+text = "Ahoj!"
+
+[[subjects]]
+id = "n1"
+kind = "text"
+text = "1"
+at = [325, 762]
+size = 20
+
+[[subjects]]
+id = "n2"
+kind = "text"
+text = "2"
+at = [433, 762]
+size = 20
+
+[[subjects]]
+id = "n3"
+kind = "text"
+text = "3"
+at = [541, 762]
+size = 20
+
+[[subjects]]
+id = "n4"
+kind = "text"
+text = "4"
+at = [649, 762]
+size = 20
+
+[[subjects]]
+id = "n5"
+kind = "text"
+text = "5"
+at = [757, 762]
+size = 20
+
+[[subjects]]
+id = "caption"
+kind = "text"
+text = "Ceskoslovensky petinoh"
+at = [500, 828]
+size = 34
+
+[[subjects]]
+id = "diacritics"
+kind = "drawing"
+routes = [
+  {id = "caron_c", points = [[133, 771, 0.9], [143, 781, 0.9], [155, 770, 0.9]]},
+  {id = "acute_y", points = [[601, 782, 0.9], [612, 769, 0.9]]},
+  {id = "caron_e", points = [[683, 771, 0.9], [693, 781, 0.9], [705, 770, 0.9]]},
+]
