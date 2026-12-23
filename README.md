@@ -102,6 +102,7 @@ Each style has two parts:
 | [`blind-contour`](src/nicolaides/styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects |
 | [`brush-manga`](src/nicolaides/styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
 | [`dotted-contour`](src/nicolaides/styles/dotted-contour.toml) | A bare outline left by a pen that dots. Dots crowd at corners and details, where the hand is slow, and spread out along long edges. No blacks, no background, contours stop before they close |
+| [`book-ink`](src/nicolaides/styles/book-ink.toml) | An old pen-and-ink book illustration on bare paper. A bold contour that swells and thins, one or two solid blacks, short hatching on small dark things |
 
 The same scene, [`examples/dog.toml`](examples/dog.toml), in both:
 
