@@ -56,7 +56,7 @@ def test_unknown_builtin_style_suggests():
 def test_list_builtin_styles():
     styles = list_builtin_styles()
     ids = [style_id for style_id, _, _ in styles]
-    assert ids == ["blind-contour", "brush-manga"]
+    assert ids == ["blind-contour", "brush-manga", "dotted-contour"]
     assert all(name and description for _, name, description in styles)
 
 
@@ -91,7 +91,7 @@ def test_bool_is_not_a_number():
 
 
 def test_bad_enum_lists_allowed_values():
-    with pytest.raises(StyleError, match=r'nib\.kind: "brush" is not allowed; use one of "chisel", "round", "taper"'):
+    with pytest.raises(StyleError, match=r'nib\.kind: "brush" is not allowed; use one of "chisel", "dots", "round", "taper"'):
         parse_style('[nib]\nkind = "brush"\n')
 
 
