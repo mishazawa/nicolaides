@@ -83,6 +83,10 @@ follows = "cat"   # stays under the feet when a style resizes the body
 - A complete example: `examples/dog.toml` in this plugin's folder.
 - A route is `points` (`[x, y]` or `[x, y, detail]`, detail ≥ 0.6 = fine work: eyes, mouth),
   or a `spiral`, or a `zigzag`. Landmarks are rough on purpose: the hand adds the wobble.
+  For a round form add `smooth = true` to the route; without it few points read as a polygon.
+- What a drawing hides behind it (white-out styles): everything between its outermost lines, or
+  exactly one closed outline. `cover = ["route"]` names the outline(s) yourself (for legs, an
+  arch, a hand), `cover = []` hides nothing (hair, folds).
 - Shading inside a form is a `fill` of the band between two routes of the drawing:
   `{kind = "scribble", between = ["a", "b"]}` is a solid black,
   `{kind = "hatching", between = ["a", "b"], angle = 45, gap = 4, cross = true}` thin parallel

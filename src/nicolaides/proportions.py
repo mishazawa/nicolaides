@@ -21,7 +21,7 @@ import dataclasses
 import math
 from collections.abc import Callable, Sequence
 
-from .base_types import Landmark, Point
+from .base_types import Point
 from .scene_types import Route
 from .style_types import Proportions
 
@@ -116,7 +116,7 @@ def map_route(route: Route, move: Transform) -> Route:
     points = []
     for mark in route.points:
         x, y = move((mark.x, mark.y))
-        points.append(Landmark(x, y, mark.detail))
+        points.append(dataclasses.replace(mark, x=x, y=y))
     return dataclasses.replace(route, points=tuple(points))
 
 

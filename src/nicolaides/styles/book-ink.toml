@@ -18,7 +18,8 @@ do = [
   "pick one or two places for solid black and leave the rest white",
   "hatch only small dark things: a sock, a glove, a gun stock, the side of a shoe",
   "draw folds as short separate strokes at elbows, knees and waist",
-  "keep a face to a few marks",
+  "keep a face to a few marks, with detail >= 0.6 so its lines are thinner",
+  "give round forms smooth = true",
 ]
 dont = ["no background, no frame, no cast shadow", "no screentone", "no lines of anything hidden behind something"]
 
@@ -33,6 +34,7 @@ max_turn = 0.6
 [nib]
 kind = "taper"
 base_width = 4.9
+fine_width = 0.6           # a lighter line for eyes, mouth, nails (detail >= 0.6)
 end_taper = [0.08, 0.16]
 
 [pressure]

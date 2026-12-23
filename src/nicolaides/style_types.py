@@ -57,6 +57,7 @@ class Line:
 class Nib:
     kind: str = choice("taper", "chisel", "dots", "round", "taper")
     base_width: float = 3.4
+    fine_width: float = 1.0  # x base_width on detail >= 0.6 points (eyes, mouth)
     angle: float = 38.0  # chisel only: degrees; thick across it, thin along it
     min_ratio: float = 0.22  # chisel only: thinnest part relative to base
     max_ratio: float = 1.55  # chisel only: thickest part relative to base

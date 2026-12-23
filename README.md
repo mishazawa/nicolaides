@@ -88,7 +88,7 @@ Each style has two parts:
 | Section | What it controls |
 |---|---|
 | `[line]`, `[line.blind]` | How the pen moves: step, steering, wandering, misses, overshoot. Also *blind drift*, an error that builds up because the eye never checks the paper, and how much the hand slows down on details |
-| `[nib]`, `[pressure]` | Thick and thin: chisel, taper, round or dots nib, nib angle, width range, pressure swells. The `dots` nib leaves separate touches: `dot_gap` is the space between them (at a stop, at full speed), `dot_speedup` how far from a stop the hand reaches full speed, `dot_hesitation` how often it slows down for no reason |
+| `[nib]`, `[pressure]` | Thick and thin: chisel, taper, round or dots nib, nib angle, width range, pressure swells; `fine_width` makes the line thinner (or thicker) on fine work such as eyes and mouths. The `dots` nib leaves separate touches: `dot_gap` is the space between them (at a stop, at full speed), `dot_speedup` how far from a stop the hand reaches full speed, `dot_hesitation` how often it slows down for no reason |
 | `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free (then it also lifts where a route doubles back). Also the draw order by subject kind |
 | `[lettering]` | Text, which is always legible even in blind styles |
 | `[proportions]` | How far proportions may break: head and body scale, tilt, asymmetry |

@@ -31,6 +31,7 @@ Later subjects are drawn on top. Change it per scene with
 | Key | Type | Meaning |
 |---|---|---|
 | `routes` | list of routes, required | Paths the hand moves through, in the order a hand would go |
+| `cover` | list of route ids, optional | Which outlines hide what is behind the drawing, in styles with white-out. See [Covering](#covering) |
 | `fills` | list, optional | Fills of the band between two routes of this drawing: `scribble` (solid black), `hatching` or `screentone` (grey). See [Fills](#fills) |
 
 A **route** has an `id` (unique in the drawing), optional `part` and `side`, and exactly one
@@ -38,6 +39,9 @@ of `points`, `spiral`, `zigzag`:
 
 - `points = [[x, y], [x, y, detail], ...]`, at least 2. `detail` is 0..1, default `0.3`;
   `>= 0.6` marks fine work (eyes, mouth): the hand slows down and drifts less there.
+- `smooth = true` (with `points` only): the line bends through the points in a smooth curve
+  instead of going straight from one to the next. Use it for round forms (a cheek, a nail, a
+  puddle, a finger). Turns sharper than 75° stay corners. It adds no wobble or drift.
 - `spiral = {center = [x, y], radius = r, turns = 3.5, detail = 0.9}`: an inward spiral
   (eyes, curls). `turns` and `detail` are optional.
 - `zigzag = {from = [x, y], to = [x, y], width = w, count = n, detail = 0.3}`: travels from
@@ -50,7 +54,8 @@ of `points`, `spiral`, `zigzag`:
   the `right` eye is also scaled by `eye_size_ratio`.
 - `draw = false`: the route is not inked. Use it for a zone that only bounds a fill
   (`area`, below): the hand still runs along it, so the zone's edge wobbles like a cut, but
-  no line shows. It is left out of the one-line routing and of the white-out silhouette.
+  no line shows. It is left out of the one-line routing, and it hides what is behind it
+  only when `cover` names it.
 
 With `continuity.mode = "one_line_per_subject"` all routes of a drawing are one pen line,
 in route order: the hand travels from the end of one route to the start of the next, and
@@ -58,6 +63,19 @@ the travel line is visible. Order routes so the travel is short and natural; a r
 starts where the previous one ended simply continues it. With `continuity.mode = "free"`
 every route is its own stroke, and the pen also lifts where a route turns sharply back on
 itself (a leg drawn down and up becomes two strokes), so the same scene works in both.
+
+#### Covering
+
+With `occlusion.mode = "whiteout"` a drawing is painted white before it is drawn, so what is
+behind it doesn't show. (`"occlusion.mode" = "whiteout"` in `[overrides]` turns this on for a
+style that leaves it off.) What gets painted:
+
+- By default everything between the drawing's outermost lines, row by row. This closes a form
+  made of several open lines, but it also paints under an arch or between two legs.
+- A drawing with a single inked route that ends where it started: exactly the inside of it.
+- `cover = ["outline"]`: exactly the inside of the routes named, each closed on itself. A
+  route with `draw = false` works too, for a silhouette you don't want inked.
+- `cover = []`: nothing. Use it for loose lines on top of something, such as hair or folds.
 
 #### Fills
 

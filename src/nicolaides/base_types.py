@@ -7,11 +7,15 @@ Point = tuple[float, float]
 
 @dataclass(frozen=True)
 class Landmark:
-    """A rough point the hand steers through. detail >= 0.6 = fine work (slower, less drift)."""
+    """A rough point the hand steers through. detail >= 0.6 = fine work (slower, less drift).
+
+    `passing`: a point between two given landmarks (`smooth_curve.py`); it only shows the way.
+    """
 
     x: float
     y: float
     detail: float = 0.3
+    passing: bool = False
 
 
 @dataclass(frozen=True)

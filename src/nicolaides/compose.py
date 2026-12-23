@@ -60,12 +60,13 @@ from .drawing_marks import (
     follow_drawing,
     grey_marks,
     joined,
+    joined_details,
     route_strokes,
     zone_edge,
     zone_paths,
 )
 from .fills import SHADOW_ROW_FACTOR, row_offsets, shadow_marks, shadow_route, whiteout
-from .hand import hand_path, hand_segments_with_arrivals
+from .hand import hand_path, hand_pieces, hand_walk
 from .ink import ink_line, ink_segments
 from .lettering import letter_marks, letter_route, letter_strokes, text_in_box
 from .outlines import bubble_route, frame_route, frame_sides
@@ -238,16 +239,19 @@ def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
         route_paths = []
         lines = 0
         for route in drawn:
-            strokes = [hand_path(marks, style.line, rng) for marks in route_strokes(route, free=True)]
-            for points in strokes:
-                ink += ink_line(points, nib, pressure, color, rng)
+            stroke_marks = route_strokes(route, free=True)
+            walks = [hand_walk(marks, style.line, rng) for marks in stroke_marks]
+            strokes = [points for points, _ in walks]
+            for marks, (points, heading_for) in zip(stroke_marks, walks):
+                details = [marks[k].detail for k in heading_for]
+                ink += ink_line(points, nib, pressure, color, rng, details=details)
             route_paths.append(joined(strokes))
             lines += len(strokes)
         fill_paths = list(route_paths)
     else:
         route_marks = continued_routes(drawn)
-        route_paths, arrivals = hand_segments_with_arrivals(route_marks, style.line, rng)
-        ink = ink_line(joined(route_paths), nib, pressure, color, rng)
+        route_paths, arrivals, details = hand_pieces(route_marks, style.line, rng)
+        ink = ink_line(joined(route_paths), nib, pressure, color, rng, details=joined_details(route_paths, details))
         lines = 1 if ink else 0
         fill_paths = [
             path[arrival:] if len(marks) == len(route.points) else path
@@ -255,7 +259,7 @@ def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
         ]
     edges = {route.id: path for route, path in zip(drawn, fill_paths)}
     edges.update(zone_paths(routes, style.line, rng))
-    cover = drawing_cover(route_paths, style, rng)
+    cover = drawing_cover(drawing, route_paths, edges, style, rng)
     fills = drawing_fills(drawing, edges, style, rng)
     return Drawn(cover, fills + ink, lines)
 
@@ -314,10 +318,10 @@ def compose_one_line(
     plans = [with_travel(one_line_legs(s, style, rng, canvas)) for s, rng in zip(subjects, rngs)]
     legs = [leg for plan in plans for leg in plan]
     line_rng = random.Random(f"{seed}:one_line")
-    pieces, arrivals = hand_segments_with_arrivals([leg.marks for leg in legs], style.line, line_rng)
+    pieces, arrivals, details = hand_pieces([leg.marks for leg in legs], style.line, line_rng)
     inks = ink_segments(
         pieces, style.nib, style.pressure, style.palette.ink, line_rng,
-        weights=[leg.weight for leg in legs], steady=[leg.steady for leg in legs],
+        weights=[leg.weight for leg in legs], steady=[leg.steady for leg in legs], details=details,
     )
     drawn = []
     for subject, rng, plan in zip(subjects, rngs, plans):
@@ -342,7 +346,7 @@ def with_travel(legs: list[Leg]) -> list[Leg]:
     if not legs or not legs[0].marks:
         return [Leg([], travel=True), *legs]
     first = legs[0]
-    return [Leg(first.marks[:1], travel=True), Leg(first.marks[1:], first.weight), *legs[1:]]
+    return [Leg(first.marks[:1], travel=True), Leg(first.marks[1:], first.weight, steady=first.steady), *legs[1:]]
 
 
 def one_line_legs(subject: Subject, style: Style, rng: random.Random, canvas: tuple[int, int]) -> list[Leg]:
@@ -397,7 +401,7 @@ def one_line_extras(
         routes = transform_routes(subject.routes, style.proportions)
         by_id = {route.id: edge for route, edge in zip([r for r in routes if r.draw], edges)}
         by_id.update(zone_paths(routes, style.line, rng))
-        return drawing_cover(shape, style, rng), drawing_fills(subject, by_id, style, rng)
+        return drawing_cover(subject, shape, by_id, style, rng), drawing_fills(subject, by_id, style, rng)
     if isinstance(subject, ToneZone):
         edge = shape[0] if subject.outline and shape else zone_edge(subject.points, style.line, rng)
         return [], tone_marks(subject, edge, style, rng)

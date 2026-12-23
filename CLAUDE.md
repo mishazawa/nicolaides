@@ -17,7 +17,7 @@ picture and `prototypes/` holds throwaway experiments.
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
 line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
 chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+`smooth_curve.py`, `outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
 one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
@@ -103,6 +103,15 @@ Goal: a human opens any file and edits it without learning a framework.
   along it (closed, firmly steered, no blind drift) so the zone's edge wobbles. The `tone`
   subject is such a zone on its own (`points`, `pattern`, the fill keys, `outline`), drawn
   right after the frame in styles with `subjects_order`; `data-lines` 0 unless `outline`.
+- **What a drawing whites out:** by default each row from the leftmost to the rightmost inked
+  point (closes forms made of open lines). A drawing with one closed inked route, or with
+  `cover = [routes]` (`draw = false` ones allowed), whites out exactly the inside of those
+  outlines (`outline_cover.py`); `cover = []` nothing.
+- **`smooth = true` on a route** (`smooth_curve.py`): passing landmarks on a Catmull-Rom curve,
+  added at load time; turns > 75° stay corners. A passing landmark gets no miss or drift of its
+  own, so smoothing changes the shape and not the wobble.
+- **`nib.fine_width`:** width × this where the hand heads for a landmark with detail >= 0.6.
+  Lettering keeps its own width.
 - **`occlusion.skip_hidden_lines = false`:** all white-outs go right after the background, so
   subjects hide the background but overlapping subjects show through each other.
 - **`continuity.mode = "free"`:** each route is a stroke and the pen also lifts at hairpin

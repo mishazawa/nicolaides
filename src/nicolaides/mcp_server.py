@@ -34,10 +34,12 @@ Rules for composing a scene:
   start, go around a shape in one direction, keep the travel between routes short.
 - Give landmarks, not shapes: 5-12 rough points per contour. The hand adds the wobble,
   overshoot and drift; do not try to draw circles or smooth curves with many points.
+  Give a round form smooth = true: the line then bends through its few points.
   Use spiral/zigzag helpers for eyes, curls and shading. Mark fine work (eyes, mouth) with
   detail >= 0.6.
 - Painter's order: subjects are drawn in the style's subjects_order (file order within a
   kind); later is on top and covers what is behind. Put the background things first.
+  cover = ["route"] on a drawing covers exactly that outline (legs, an arch), [] nothing.
 - Shading is a drawing fill of the band between two of its routes: kind = "scribble"
   (solid black), "hatching" (thin parallel strokes; angle, gap, cross) or "screentone"
   (manga dot tone; angle, gap, dot, fade). Grey goes exactly between the two routes.
