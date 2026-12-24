@@ -9,7 +9,7 @@ do not, so tone stays as dense as the style draws it.
 import dataclasses
 
 from .base_types import Landmark, Point
-from .scene_types import Box, Bubble, Drawing, Frame, Route, Shadow, Subject, Text, ToneZone
+from .scene_types import Box, Bubble, Drawing, Figure, Frame, Route, Shadow, Subject, Text, ToneZone
 
 
 def place_subject(subject: Subject, offset: Point, scale: float) -> Subject:
@@ -19,6 +19,10 @@ def place_subject(subject: Subject, offset: Point, scale: float) -> Subject:
     if isinstance(subject, Drawing):
         routes = tuple(place_route(route, offset, scale) for route in subject.routes)
         return dataclasses.replace(subject, routes=routes)
+    if isinstance(subject, Figure):
+        joints = {name: place_point(point, offset, scale) for name, point in subject.joints.items()}
+        routes = tuple(place_route(route, offset, scale) for route in subject.routes)
+        return dataclasses.replace(subject, joints=joints, head_px=subject.head_px * scale, routes=routes)
     if isinstance(subject, Shadow):
         return dataclasses.replace(
             subject, points=place_marks(subject.points, offset, scale), width=subject.width * scale

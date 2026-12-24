@@ -5,38 +5,21 @@ for the pen comes out as a blot, a long travel of a one-line pen reads as an ext
 landmark off the canvas is cut. Nothing here stops a render.
 """
 
+import dataclasses
 import math
 from collections.abc import Sequence
 
 from .base_types import Landmark
+from .figure import figure_drawing, figure_warnings
 from .scene import canvas_size
-from .scene_types import Drawing, Route, Scene, Shadow, ToneZone
+from .scene_types import Drawing, Figure, Route, Scene, Shadow, ToneZone
+from .pen_limits import line_gap, narrowest_turn, smallest_shape
 from .style_types import Style
 
-SMALLEST_SHAPE_WIDTHS = 3.0  # a form narrower than this many line widths closes into a blot
-SMALLEST_SHAPE_TURNS = 2.0  # ... or than this many turning radii of the hand
-U_TURN_WIDTHS = 1.5  # a U-turn tighter than this many line widths fills with ink
-LINE_GAP_WIDTHS = 2.5  # two lines closer than this many line widths merge
 LONG_TRAVEL = 0.3  # one-line styles: a travel longer than this share of the drawing shows
 SHORT_TRAVEL = 40.0  # px: a travel shorter than this never reads as a line of its own
 MIN_SHAPE_POINTS = 4  # a route with fewer landmarks is a stroke, not a form
 U_TURN = math.radians(135)  # the line comes back against itself by more than this
-
-
-def smallest_shape(style: Style) -> float:
-    """px: the narrowest form (a finger, an eye) this style draws as a form."""
-    turning = SMALLEST_SHAPE_TURNS * style.line.step / max(style.line.max_turn, 0.05)
-    return max(SMALLEST_SHAPE_WIDTHS * style.nib.base_width, turning)
-
-
-def narrowest_turn(style: Style) -> float:
-    """px: the narrowest U-turn (the tip of a finger, the gap between two) that stays open."""
-    return max(U_TURN_WIDTHS * style.nib.base_width, style.line.step / max(style.line.max_turn, 0.05))
-
-
-def line_gap(style: Style) -> float:
-    """px: how far apart two lines must be to stay two lines."""
-    return LINE_GAP_WIDTHS * style.nib.base_width
 
 
 def limits_text(style: Style) -> str:
@@ -54,8 +37,16 @@ def scene_warnings(scene: Scene, style: Style) -> list[str]:
     """Every warning for `scene` drawn in `style`, in file order."""
     width, height = canvas_size(scene, style)
     warnings: list[str] = []
-    for subject in scene.subjects:
-        if isinstance(subject, Drawing):
+    for given in scene.subjects:
+        subject = given
+        if isinstance(given, Figure):
+            # The body's routes are the engine's and already fit the style; only the routes
+            # the scene added itself are checked like a drawing's.
+            subject = figure_drawing(given, style)
+            warnings += figure_warnings(given, style)
+            warnings += small_shape_warnings(dataclasses.replace(subject, routes=given.routes), style)
+            marks = [mark for route in subject.routes for mark in route.points]
+        elif isinstance(subject, Drawing):
             marks = [mark for route in subject.routes for mark in route.points]
             warnings += small_shape_warnings(subject, style)
             warnings += travel_warnings(subject, style)
