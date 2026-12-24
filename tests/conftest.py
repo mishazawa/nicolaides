@@ -16,7 +16,7 @@ id = "cat"
 kind = "drawing"
 routes = [
   {id = "head", part = "head", points = [[60, 40], [100, 30], [120, 70], [80, 90]]},
-  {id = "eye", part = "eye", side = "right", spiral = {center = [90, 60], radius = 6}},
+  {id = "eye", part = "eye", spiral = {center = [90, 60], radius = 6}},
 ]
 
 [[subjects]]

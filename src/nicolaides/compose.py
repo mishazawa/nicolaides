@@ -47,6 +47,7 @@ its letter strokes. With `one_line_per_subject` every frame, bubble, drawing and
 tone zone without an outline has 0.
 """
 
+import dataclasses
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -65,28 +66,29 @@ from .drawing_marks import (
     zone_edge,
     zone_paths,
 )
+from .figure import with_figures
 from .fills import SHADOW_ROW_FACTOR, row_offsets, shadow_marks, shadow_route, whiteout
 from .hand import hand_path, hand_pieces, hand_walk
 from .ink import ink_line, ink_segments
 from .lettering import letter_marks, letter_route, letter_strokes, text_in_box
 from .outlines import bubble_route, frame_route, frame_sides
 from .proportions import transform_routes
+from .style_types import white_color
 from .scene import RESERVED_ID, canvas_size, draw_order, frame_box
 from .region_fills import outline_halves
-from .scene_types import Bubble, Drawing, Frame, Scene, Shadow, Subject, Text, ToneZone
+from .scene_types import Bubble, Drawing, Frame, Route, Scene, Shadow, Subject, Text, ToneZone
 from .style_types import Style
 
 BACKGROUND_ID = RESERVED_ID
 
 FRAME_WIDTH = 0.9  # × nib.base_width, one lap (oneline2: 3.0 against 3.6 for the dog)
 FRAME_SIDE_WIDTH = 1.05  # × nib.base_width, four sides (brushonly: 3.6 against 3.4)
+# Both are the defaults of `weights.frame`; the bubble and tone outline weights are style keys.
 FRAME_SIDE_NOISE = 0.2  # × line.curvature_noise: long, nearly straight strokes
 FRAME_SIDE_ERROR = 0.5  # × line.landmark_error
 FRAME_SIDE_OVERSHOOT = (0.0, 4.0)
 FRAME_SIDE_TAPER = (0.04, 0.06)
-BUBBLE_WIDTH = 0.85  # × nib.base_width (both prototypes: about 2.9 against 3.4-3.6)
 BUBBLE_WHITEOUT_INSET = 1.0
-TONE_OUTLINE_WIDTH = 0.5  # × nib.base_width: the cut edge of a tone zone, when inked
 LETTER_TRAVEL_WEIGHT = 0.22  # one_line: the hand barely touches the paper between letter strokes
 TEXT_WHITEOUT_PAD = 0.3  # × letter height around a text block
 
@@ -102,8 +104,10 @@ class Drawn:
 
 def compose_scene(scene: Scene, style: Style, seed: int) -> tuple[SubjectInk, ...]:
     """Ink for the background and every subject, in draw order (later is on top)."""
+    scene = with_figures(scene, style)
     canvas = canvas_size(scene, style)
-    placed = tuple(follow_drawing(s, scene.subjects, style) for s in scene.subjects)
+    shaped = tuple(with_proportions(s, style, seed) for s in scene.subjects)
+    placed = tuple(follow_drawing(s, scene.subjects, shaped) for s in shaped)
     ordered = draw_order(placed, style)
     if style.continuity.mode == "one_line":
         drawn = compose_one_line(ordered, style, seed, canvas)
@@ -125,6 +129,21 @@ def compose_scene(scene: Scene, style: Style, seed: int) -> tuple[SubjectInk, ..
 
 def subject_rng(seed: int, subject_id: str) -> random.Random:
     return random.Random(f"{seed}:{subject_id}")
+
+
+def with_proportions(subject: Subject, style: Style, seed: int) -> Subject:
+    """A drawing with the style's proportions applied to its routes, once, before anything
+    is drawn from them. The warp has its own RNG key, so it doesn't shift the hand's."""
+    if not isinstance(subject, Drawing):
+        return subject
+    routes = transform_routes(subject.routes, style.proportions, f"{seed}:{subject.id}:warp")
+    return dataclasses.replace(subject, routes=routes)
+
+
+def frame_weight(style: Style, one_lap: bool) -> float:
+    if style.weights.frame is not None:
+        return style.weights.frame
+    return FRAME_WIDTH if one_lap else FRAME_SIDE_WIDTH
 
 
 def compose_background(
@@ -168,7 +187,7 @@ def draw_frame(frame: Frame, style: Style, rng: random.Random, canvas: tuple[int
     ink_color = style.palette.ink
     if style.continuity.mode != "free":
         points = hand_path(frame_route(box, rng), style.line, rng)
-        width = style.nib.base_width * FRAME_WIDTH
+        width = style.nib.base_width * frame_weight(style, one_lap=True)
         return Drawn([], ink_line(points, style.nib, style.pressure, ink_color, rng, width=width), 1)
     tweaks = dict(
         noise=style.line.curvature_noise * FRAME_SIDE_NOISE,
@@ -181,7 +200,7 @@ def draw_frame(frame: Frame, style: Style, rng: random.Random, canvas: tuple[int
         points = hand_path(side, style.line, rng, **tweaks)
         ink += ink_line(
             points, style.nib, style.pressure, ink_color, rng,
-            width=style.nib.base_width * FRAME_SIDE_WIDTH, end_taper=FRAME_SIDE_TAPER,
+            width=style.nib.base_width * frame_weight(style, one_lap=False), end_taper=FRAME_SIDE_TAPER,
         )
     return Drawn([], ink, len(sides))
 
@@ -189,7 +208,7 @@ def draw_frame(frame: Frame, style: Style, rng: random.Random, canvas: tuple[int
 def draw_bubble(bubble: Bubble, style: Style, rng: random.Random) -> Drawn:
     points = hand_path(bubble_route(bubble, rng), style.line, rng)
     cover = bubble_cover(points, style, rng)
-    width = style.nib.base_width * BUBBLE_WIDTH
+    width = style.nib.base_width * style.weights.bubble
     outline = ink_line(points, style.nib, style.pressure, style.palette.ink, rng, width=width)
     anchor, height = text_in_box(bubble.text, bubble.box, style.lettering)
     letters, _ = letter_marks(
@@ -200,7 +219,7 @@ def draw_bubble(bubble: Bubble, style: Style, rng: random.Random) -> Drawn:
 
 
 def bubble_cover(outline: Sequence[Point], style: Style, rng: random.Random) -> list[InkPath]:
-    return whiteout([outline], style.occlusion, style.palette.white, style.line, rng, inset=BUBBLE_WHITEOUT_INSET)
+    return whiteout([outline], style.occlusion, white_color(style.palette), style.line, rng, inset=BUBBLE_WHITEOUT_INSET)
 
 
 def draw_text(text: Text, style: Style, rng: random.Random) -> Drawn:
@@ -222,7 +241,7 @@ def text_cover(text: Text, style: Style, rng: random.Random) -> list[InkPath]:
     x0, x1 = min(m.x for m in route) - pad, max(m.x for m in route) + pad
     y0, y1 = min(m.y for m in route) - pad, max(m.y for m in route) + pad
     sides = [vertical_line(x0, y0, y1), vertical_line(x1, y0, y1)]
-    return whiteout(sides, style.occlusion, style.palette.white, style.line, rng, inset=0.0)
+    return whiteout(sides, style.occlusion, white_color(style.palette), style.line, rng, inset=0.0)
 
 
 def vertical_line(x: float, y0: float, y1: float) -> list[Point]:
@@ -231,8 +250,8 @@ def vertical_line(x: float, y0: float, y1: float) -> list[Point]:
 
 
 def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
-    routes = transform_routes(drawing.routes, style.proportions)
-    drawn = [route for route in routes if route.draw]
+    routes = drawing.routes
+    drawn = [route for route in routes if in_line_work(route)]
     nib, pressure, color = style.nib, style.pressure, style.palette.ink
     ink: list[InkPath] = []
     if style.continuity.mode == "free":
@@ -259,9 +278,37 @@ def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
         ]
     edges = {route.id: path for route, path in zip(drawn, fill_paths)}
     edges.update(zone_paths(routes, style.line, rng))
+    white_paths, white_ink = white_strokes(routes, style, rng)
+    edges.update(white_paths)
     cover = drawing_cover(drawing, route_paths, edges, style, rng)
     fills = drawing_fills(drawing, edges, style, rng)
-    return Drawn(cover, fills + ink, lines)
+    return Drawn(cover, fills + ink + white_ink, lines)
+
+
+def in_line_work(route: Route) -> bool:
+    """Inked in the ink colour: part of the line work (and of the one line)."""
+    return route.draw and route.ink == "black"
+
+
+def white_strokes(
+    routes: Sequence[Route], style: Style, rng: random.Random
+) -> tuple[dict[str, list[Point]], list[InkPath]]:
+    """Routes with `ink = "white"`: each its own hand stroke in the white colour, laid over
+    the drawing's fills and lines (light cut into a black, a scratch, a white strand). They
+    are never part of a one line and are not counted in `lines`. Returns (paths by route id,
+    ink)."""
+    paths: dict[str, list[Point]] = {}
+    ink: list[InkPath] = []
+    for route in routes:
+        if not route.draw or route.ink != "white":
+            continue
+        points, heading_for = hand_walk(list(route.points), style.line, rng)
+        details = [route.points[k].detail for k in heading_for]
+        paths[route.id] = points
+        ink += ink_line(
+            points, style.nib, style.pressure, white_color(style.palette), rng, width=route.width, details=details
+        )
+    return paths, ink
 
 
 def draw_tone(tone: ToneZone, style: Style, rng: random.Random) -> Drawn:
@@ -270,7 +317,8 @@ def draw_tone(tone: ToneZone, style: Style, rng: random.Random) -> Drawn:
     marks = tone_marks(tone, edge, style, rng)
     if not tone.outline:
         return Drawn([], marks, 0)
-    outline = ink_line(edge, style.nib, style.pressure, style.palette.ink, rng, width=style.nib.base_width * TONE_OUTLINE_WIDTH)
+    width = style.nib.base_width * style.weights.tone_outline
+    outline = ink_line(edge, style.nib, style.pressure, style.palette.ink, rng, width=width)
     return Drawn([], marks + outline, 1)
 
 
@@ -334,9 +382,9 @@ def compose_one_line(
             for piece, arrival, leg in zip(own_pieces, own_arrivals, plan)
             if not leg.travel
         ]
-        cover, blacks = one_line_extras(subject, shape, edges, style, rng)
+        cover, blacks, on_top = one_line_extras(subject, shape, edges, style, rng)
         ink = [path for leg_ink in own_inks for path in leg_ink]
-        drawn.append(Drawn(cover, blacks + ink, 1 if ink else 0))
+        drawn.append(Drawn(cover, blacks + ink + on_top, 1 if ink else 0))
     return drawn
 
 
@@ -352,16 +400,16 @@ def with_travel(legs: list[Leg]) -> list[Leg]:
 def one_line_legs(subject: Subject, style: Style, rng: random.Random, canvas: tuple[int, int]) -> list[Leg]:
     """A subject's piece of the one line, in order. For a drawing, one leg per route."""
     if isinstance(subject, Frame):
-        return [Leg(frame_route(frame_box(subject, canvas), rng), FRAME_WIDTH)]
+        return [Leg(frame_route(frame_box(subject, canvas), rng), frame_weight(style, one_lap=True))]
     if isinstance(subject, Bubble):
         anchor, height = text_in_box(subject.text, subject.box, style.lettering)
         strokes = letter_strokes(subject.text, anchor, style.lettering, size=height)
-        return [Leg(bubble_route(subject, rng), BUBBLE_WIDTH), *lettering_legs(strokes, style)]
+        return [Leg(bubble_route(subject, rng), style.weights.bubble), *lettering_legs(strokes, style)]
     if isinstance(subject, Text):
         strokes = letter_strokes(subject.text, subject.at, style.lettering, size=subject.size, align=subject.align)
         return lettering_legs(strokes, style, lead_in=False)  # the line arrives from the previous subject
     if isinstance(subject, Drawing):
-        routes = [route for route in transform_routes(subject.routes, style.proportions) if route.draw]
+        routes = [route for route in subject.routes if in_line_work(route)]
         marks = continued_routes(routes)
         return [Leg(m, own_start=len(m) == len(route.points)) for m, route in zip(marks, routes)]
     if isinstance(subject, Shadow):
@@ -370,7 +418,7 @@ def one_line_legs(subject: Subject, style: Style, rng: random.Random, canvas: tu
         if not subject.outline:
             return []
         closed = [*subject.points, subject.points[0]]
-        return [Leg(closed, TONE_OUTLINE_WIDTH)]
+        return [Leg(closed, style.weights.tone_outline)]
     raise TypeError(f"unknown subject {subject!r}")
 
 
@@ -390,19 +438,23 @@ def lettering_legs(strokes: list[list[Landmark]], style: Style, *, lead_in: bool
 
 def one_line_extras(
     subject: Subject, shape: list[list[Point]], edges: list[list[Point]], style: Style, rng: random.Random
-) -> tuple[list[InkPath], list[InkPath]]:
-    """(white-out, fills) of a subject. White-out follows the paths of its legs (travel legs
-    left out); fills use `edges`, the same paths without the travel into each route."""
+) -> tuple[list[InkPath], list[InkPath], list[InkPath]]:
+    """(white-out, fills, white strokes on top) of a subject. White-out follows the paths of
+    its legs (travel legs left out); fills use `edges`, the same paths without the travel
+    into each route."""
     if isinstance(subject, Bubble):
-        return bubble_cover(shape[0], style, rng), []
+        return bubble_cover(shape[0], style, rng), [], []
     if isinstance(subject, Text):
-        return text_cover(subject, style, rng), []
+        return text_cover(subject, style, rng), [], []
     if isinstance(subject, Drawing):
-        routes = transform_routes(subject.routes, style.proportions)
-        by_id = {route.id: edge for route, edge in zip([r for r in routes if r.draw], edges)}
+        routes = subject.routes
+        by_id = {route.id: edge for route, edge in zip([r for r in routes if in_line_work(r)], edges)}
         by_id.update(zone_paths(routes, style.line, rng))
-        return drawing_cover(subject, shape, by_id, style, rng), drawing_fills(subject, by_id, style, rng)
+        white_paths, white_ink = white_strokes(routes, style, rng)
+        by_id.update(white_paths)
+        cover = drawing_cover(subject, shape, by_id, style, rng)
+        return cover, drawing_fills(subject, by_id, style, rng), white_ink
     if isinstance(subject, ToneZone):
         edge = shape[0] if subject.outline and shape else zone_edge(subject.points, style.line, rng)
-        return [], tone_marks(subject, edge, style, rng)
-    return [], []
+        return [], tone_marks(subject, edge, style, rng), []
+    return [], [], []

@@ -15,6 +15,7 @@ from .scene_types import (
     Shadow,
     Subject,
     Text,
+    ToneZone,
 )
 from .style_types import (
     Background,
@@ -33,11 +34,12 @@ from .style_types import (
     Proportions,
     Style,
     Texture,
+    Weights,
 )
 
 __all__ = [
     "Point", "Landmark", "InkPath", "SubjectInk",
-    "Bubble", "Drawing", "Fill", "Frame", "Route", "Scene", "Shadow", "Subject", "Text",
+    "Bubble", "Drawing", "Fill", "Frame", "Route", "Scene", "Shadow", "Subject", "Text", "ToneZone",
     "Background", "Blind", "Continuity", "Fills", "Lettering", "Line", "Meta", "Nib",
-    "Occlusion", "Output", "Palette", "Pressure", "Prompt", "Proportions", "Style", "Texture",
+    "Occlusion", "Output", "Palette", "Pressure", "Prompt", "Proportions", "Style", "Texture", "Weights",
 ]

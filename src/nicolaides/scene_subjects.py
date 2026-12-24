@@ -1,5 +1,6 @@
 """Parse one `[[subjects]]` table of each kind into its dataclass."""
 
+import dataclasses
 from collections.abc import Callable
 from typing import Any
 
@@ -7,7 +8,11 @@ from .base_types import Landmark
 from .errors import SceneError, did_you_mean
 from .glyphs import supported_characters, unsupported_characters
 from .route_helpers import SPIRAL_DETAIL, ZIGZAG_DETAIL, spiral, zigzag
-from .scene_types import Bubble, Drawing, Fill, Frame, Route, Shadow, Subject, Text, ToneZone
+from .figure import check_own_route_ids
+from .figure_hands import LEVELS
+from .figure_mannequin import POSE_NAMES, POSES, Camera, mannequin
+from .figure_skeleton import HEAD_JOINTS, JOINTS, REQUIRED_JOINTS
+from .scene_types import Body, Bubble, Drawing, Figure, Fill, Frame, Hand, Route, Shadow, Subject, Text, ToneZone
 from .scene_values import (
     as_bool,
     as_box,
@@ -25,8 +30,9 @@ from .scene_values import (
 )
 from .smooth_curve import smooth_landmarks
 
+MIN_CAMERA_DISTANCE = 4.0  # heads
 PARTS = ("head", "body", "limb", "eye")
-SIDES = ("left", "right")
+INKS = ("black", "white")
 ALIGNS = ("center", "left")
 FILL_KINDS = ("scribble", "hatching", "screentone")
 FILL_KEYS = {
@@ -35,6 +41,13 @@ FILL_KEYS = {
     "screentone": ("kind", "between", "area", "angle", "gap", "dot", "fade"),
 }
 PATTERNS = ("screentone", "hatching")
+HAND_DETAILS = ("auto", *LEVELS)
+HAND_FACES = ("palm", "back", "none")
+HAIR = ("none", "scribble", "hatching", "screentone")
+FIGURE_KEYS = (
+    "id", "kind", "joints", "pose", "at", "camera", "head_px", "hands", "face", "hair", "body",
+    "routes", "fills", "cover",
+)
 TONE_KEYS = {
     "screentone": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "dot", "fade"),
     "hatching": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "cross"),
@@ -55,6 +68,110 @@ def parse_drawing(table: dict[str, Any], path: str) -> Drawing:
     return Drawing(id=table["id"], routes=routes, fills=fills, cover=cover)
 
 
+def parse_figure(table: dict[str, Any], path: str) -> Figure:
+    """A person as a skeleton: `joints`, or a named `pose` placed with `at`."""
+    check_keys(table, FIGURE_KEYS, ("head_px",), path)
+    head_px = as_positive(table["head_px"], f"{path}.head_px")
+    sources = [key for key in ("joints", "pose") if key in table]
+    if len(sources) != 1:
+        raise SceneError(f"{path}: give exactly one of joints, pose (got {sources or 'none'})")
+    if "pose" in table:
+        name = as_choice(table["pose"], POSE_NAMES, f"{path}.pose")
+        if "at" not in table:
+            raise SceneError(f'{path}: a pose needs "at" = [x, y], where the hips go')
+        seen = mannequin(POSES[name], as_point(table["at"], f"{path}.at"), head_px, parse_camera(table.get("camera", {}), f"{path}.camera"))
+        joints, depths, pose = seen.joints, seen.depths, name
+    else:
+        for key in ("at", "camera"):
+            if key in table:
+                raise SceneError(f"{path}.{key}: only a pose is placed with {key}; joints are given on the canvas")
+        joints, depths = parse_joints(table["joints"], f"{path}.joints")
+        pose = None
+    raw_routes = as_list(table.get("routes", []), f"{path}.routes")
+    routes = tuple(parse_route(r, f"{path}.routes[{i}]") for i, r in enumerate(raw_routes))
+    route_ids = [route.id for route in routes]
+    check_unique(route_ids, f"{path}.routes")
+    check_own_route_ids(route_ids, f"{path}.routes")
+    raw_fills = as_list(table.get("fills", []), f"{path}.fills")
+    fills = tuple(parse_fill(f, f"{path}.fills[{i}]", route_ids) for i, f in enumerate(raw_fills))
+    cover = parse_cover(table["cover"], f"{path}.cover", route_ids) if "cover" in table else ()
+    detail, left, right = parse_hands(table.get("hands", {}), f"{path}.hands")
+    return Figure(
+        id=table["id"],
+        joints=joints,
+        head_px=head_px,
+        depths=depths,
+        pose=pose,
+        hand_detail=detail,
+        left_hand=left,
+        right_hand=right,
+        face=as_bool(table.get("face", True), f"{path}.face"),
+        hair=as_choice(table.get("hair", "scribble"), HAIR, f"{path}.hair"),
+        body=parse_body(table.get("body", {}), f"{path}.body"),
+        routes=routes,
+        fills=fills,
+        cover=cover,
+    )
+
+
+def parse_joints(value: Any, path: str) -> tuple[dict[str, tuple[float, float]], dict[str, float]]:
+    """`name = [x, y]` or `[x, y, depth]` for each joint; (points, the depths given)."""
+    table = as_table(value, path)
+    check_keys(table, JOINTS, REQUIRED_JOINTS, path)
+    if not any(name in table for name in HEAD_JOINTS):
+        raise SceneError(f"{path}: the head needs at least one of {', '.join(HEAD_JOINTS)}")
+    joints: dict[str, tuple[float, float]] = {}
+    depths: dict[str, float] = {}
+    for name, raw in table.items():
+        items = as_list(raw, f"{path}.{name}")
+        if len(items) not in (2, 3):
+            raise SceneError(f"{path}.{name}: expected [x, y] or [x, y, depth], got {len(items)} items")
+        joints[name] = (as_number(items[0], f"{path}.{name}[0]"), as_number(items[1], f"{path}.{name}[1]"))
+        if len(items) == 3:
+            depths[name] = as_number(items[2], f"{path}.{name}[2]")
+    return joints, depths
+
+
+def parse_camera(value: Any, path: str) -> Camera:
+    table = as_table(value, path)
+    check_keys(table, ("height", "distance"), (), path)
+    default = Camera()
+    camera = Camera(
+        height=as_number(table.get("height", default.height), f"{path}.height"),
+        distance=as_positive(table.get("distance", default.distance), f"{path}.distance"),
+    )
+    if camera.distance < MIN_CAMERA_DISTANCE:
+        raise SceneError(
+            f"{path}.distance: must be at least {MIN_CAMERA_DISTANCE:g} heads, got {camera.distance:g} "
+            "(the camera would be inside the figure)"
+        )
+    return camera
+
+
+def parse_hands(value: Any, path: str) -> tuple[str, Hand, Hand]:
+    table = as_table(value, path)
+    check_keys(table, ("detail", "left", "right"), (), path)
+    detail = as_choice(table.get("detail", "auto"), HAND_DETAILS, f"{path}.detail")
+    return detail, parse_hand(table.get("left", {}), f"{path}.left"), parse_hand(table.get("right", {}), f"{path}.right")
+
+
+def parse_hand(value: Any, path: str) -> Hand:
+    table = as_table(value, path)
+    check_keys(table, ("curl", "shows"), (), path)
+    curl = as_number(table.get("curl", Hand().curl), f"{path}.curl")
+    if not 0 <= curl <= 1:
+        raise SceneError(f"{path}.curl: must be between 0 (open) and 1 (a fist), got {table['curl']}")
+    shows = as_choice(table["shows"], HAND_FACES, f"{path}.shows") if "shows" in table else None
+    return Hand(curl=curl, shows=shows)
+
+
+def parse_body(value: Any, path: str) -> Body:
+    table = as_table(value, path)
+    names = tuple(f.name for f in dataclasses.fields(Body))
+    check_keys(table, names, (), path)
+    return Body(**{name: as_positive(table[name], f"{path}.{name}") for name in names if name in table})
+
+
 def parse_cover(value: Any, path: str, route_ids: list[str]) -> tuple[str, ...]:
     """The ids of the routes whose inside hides what is behind the drawing."""
     return tuple(as_route_id(item, f"{path}[{i}]", route_ids) for i, item in enumerate(as_list(value, path)))
@@ -63,7 +180,14 @@ def parse_cover(value: Any, path: str, route_ids: list[str]) -> tuple[str, ...]:
 def parse_route(value: Any, path: str) -> Route:
     """A route with `points`, or one helper (`spiral` / `zigzag`) expanded to landmarks."""
     table = as_table(value, path)
-    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side", "draw", "smooth"), ("id",), path)
+    if "side" in table:
+        raise SceneError(
+            f"{path}.side: this key was removed. Styles no longer stretch the right side of a "
+            "drawing; put the difference into the landmarks themselves"
+        )
+    check_keys(
+        table, ("id", "points", "spiral", "zigzag", "part", "draw", "smooth", "ink", "width"), ("id",), path
+    )
     route_id = as_string(table["id"], f"{path}.id")
     path = f'{path} "{route_id}"'
     sources = [key for key in ("points", "spiral", "zigzag") if key in table]
@@ -81,9 +205,10 @@ def parse_route(value: Any, path: str) -> Route:
     if as_bool(table.get("smooth", False), f"{path}.smooth"):
         points = smooth_landmarks(points)
     part = as_choice(table["part"], PARTS, f"{path}.part") if "part" in table else None
-    side = as_choice(table["side"], SIDES, f"{path}.side") if "side" in table else None
     draw = as_bool(table.get("draw", True), f"{path}.draw")
-    return Route(id=route_id, points=points, part=part, side=side, draw=draw)
+    ink = as_choice(table.get("ink", "black"), INKS, f"{path}.ink")
+    width = as_positive(table["width"], f"{path}.width") if "width" in table else None
+    return Route(id=route_id, points=points, part=part, draw=draw, ink=ink, width=width)
 
 
 def parse_spiral(value: Any, path: str) -> tuple[Landmark, ...]:
@@ -238,4 +363,5 @@ SUBJECT_PARSERS: dict[str, Callable[[dict[str, Any], str], Subject]] = {
     "text": parse_text,
     "shadow": parse_shadow,
     "tone": parse_tone,
+    "figure": parse_figure,
 }

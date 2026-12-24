@@ -77,8 +77,8 @@ head_tilt = -6
 head_lift = 34             # px the head floats up from the body
 body_scale = [0.72, 0.86]  # x, y
 limb_length = 0.86
-asymmetry = 0.45           # 0 symmetric … 1 wildly different sides (e.g. one ear ×1.45)
-eye_size_ratio = 1.4       # big eye / small eye
+warp = 14                  # px: the whole drawing bends smoothly, so sizes and angles swim
+warp_size = 260            # px across one bulge of the bend
 
 # ── fills and occlusion ─────────────────────────────────────────────────────
 [fills]

@@ -1,6 +1,6 @@
 [project]
 name = "nicolaides"
-version = "0.1.0"
+version = "0.3.0"
 description = "Headless drawing engine for AI agents: every mark is made by a simulated hand."
 readme = "README.md"
 license = "MIT"
@@ -9,6 +9,9 @@ dependencies = [
   "mcp>=2.0,<3",      # only nicolaides.mcp_server imports it; the core is stdlib-only
   "resvg-py>=0.5",    # only nicolaides.png imports it: SVG -> PNG with feTurbulence filters
 ]
+
+[project.optional-dependencies]
+photo = ["mediapipe>=0.10"]   # only nicolaides.photo_joints imports it: `nicolaides joints photo.jpg`
 
 [project.scripts]
 nicolaides = "nicolaides.cli:main"

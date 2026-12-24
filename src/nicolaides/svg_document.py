@@ -29,7 +29,7 @@ def svg_document(subjects: Sequence[SubjectInk], size: tuple[int, int], style: S
         f'viewBox="0 0 {width} {height}">',
         filter_defs(size, style.texture),
         f'<rect width="{width}" height="{height}" fill={quoteattr(style.palette.paper)}/>',
-        '<g filter="url(#ink)">',
+        '<g filter="url(#ink)">' if has_ink_texture(style.texture) else "<g>",
     ]
     for subject in subjects:
         parts.append(subject_group(subject))
@@ -41,6 +41,12 @@ def svg_document(subjects: Sequence[SubjectInk], size: tuple[int, int], style: S
         )
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
+
+
+def has_ink_texture(texture: Texture) -> bool:
+    """False when the ink filter would change nothing: it is then left off the ink group,
+    because the renderer pays for a filter by canvas area even at zero strength."""
+    return texture.ink_edge_roughness > 0 or texture.ink_breakup > 0
 
 
 def filter_defs(size: tuple[int, int], texture: Texture) -> str:

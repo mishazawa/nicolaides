@@ -56,7 +56,7 @@ def test_unknown_builtin_style_suggests():
 def test_list_builtin_styles():
     styles = list_builtin_styles()
     ids = [style_id for style_id, _, _ in styles]
-    assert ids == ["blind-contour", "book-ink", "brush-manga", "dotted-contour"]
+    assert ids == ["blind-contour", "book-ink", "brush-manga", "dotted-contour", "dry-brush"]
     assert all(name and description for _, name, description in styles)
 
 

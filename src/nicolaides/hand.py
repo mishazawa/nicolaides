@@ -33,6 +33,13 @@ Style keys (`[line]`, `[line.blind]`) and how they map to the prototypes:
   Fine points keep at most 0.8 of it (oneline2), so the hand "re-finds" the face.
 - `blind.detail_factor`: drift multiplier on fine points.
 
+Short hops: a hand does not swing through a small shape at full speed. When the next
+landmark is closer than `SHORT_HOP` turning radii (radius = stride / max_turn), the hand
+shortens its stride, may turn as fast as a sighted hand and steers harder, in proportion to
+how short the hop is; and it misses a landmark by at most `HOP_MISS` of the hop that leads
+to it. Without this a form smaller than the style's turning circle (a finger, a small eye)
+comes out as a loop or a knot, which reads as something that is not there.
+
 Landmark detail levels: < 0.6 normal, >= 0.6 fine work (slower, less drift and error),
 >= 1.0 (`SIGHTED`) the hand looks at the paper: no drift at all on that landmark, and it
 writes carefully: at most `SIGHTED_STEP` px per step and it may turn at least
@@ -44,6 +51,7 @@ import dataclasses
 import math
 import random
 from collections.abc import Sequence
+from typing import TypedDict, Unpack
 
 from .base_types import Landmark, Point
 from .style_types import Line
@@ -66,6 +74,23 @@ FINE_ARRIVE = 1.2  # ... or FINE_ARRIVE steps on fine points (oneline2)
 MAX_STEPS_PER_LANDMARK = 4000
 BUDGET_SLACK = 12  # extra steps per landmark (see step_budget)
 MIN_STEER_DETAIL = 0.1  # detail 0 would mean no steering at all
+SHORT_HOP = 4.0  # a hop under this many turning radii is drawn slower and tighter
+SHORT_HOP_FLOOR = 0.25  # ... down to this fraction of the stride
+MIN_STRIDE = 0.8  # px: the slowest the hand goes
+HOP_ARRIVE = 0.25  # a landmark at the end of a short hop is reached within this much of the hop
+HOP_MISS = 0.12  # a landmark is missed by at most this fraction of the hop leading to it
+
+
+class HandTweaks(TypedDict, total=False):
+    """`line` keys changed for one call (see `hand_walk`)."""
+
+    step: float | None
+    steer: float | None
+    noise: float | None
+    landmark_error: float | None
+    overshoot: tuple[float, float] | None
+    max_turn: float | None
+    blind: bool
 
 
 def hand_path(
@@ -95,7 +120,7 @@ def hand_path(
 
 
 def hand_segments(
-    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: object
+    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: Unpack[HandTweaks]
 ) -> list[list[Point]]:
     """One continuous pen line through several landmark lists, split back per list.
 
@@ -109,7 +134,7 @@ def hand_segments(
 
 
 def hand_pieces(
-    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: object
+    segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: Unpack[HandTweaks]
 ) -> tuple[list[list[Point]], list[int], list[list[float]]]:
     """`hand_segments`, plus the arrivals and the details of each piece.
 
@@ -119,7 +144,7 @@ def hand_pieces(
     the landmark the hand was heading for.
     """
     landmarks = [mark for segment in segments for mark in segment]
-    points, owners = hand_walk(landmarks, line, rng, **tweaks)  # type: ignore[arg-type]
+    points, owners = hand_walk(landmarks, line, rng, **tweaks)
     owner_segment = []
     first_owner = []
     for k, segment in enumerate(segments):
@@ -137,9 +162,10 @@ def hand_pieces(
     last: Point | None = None
     arrivals = []
     for k, piece in enumerate(pieces):
-        joined_on = bool(piece) and last is not None
-        if joined_on:
-            piece.insert(0, last)  # type: ignore[arg-type]
+        joined_on = False
+        if piece and last is not None:
+            joined_on = True
+            piece.insert(0, last)
             details[k].insert(0, details[k][0])
         if piece:
             last = piece[-1]
@@ -193,6 +219,13 @@ def hand_walk(
             arrive = min(arrive, SIGHTED_STEP * FINE_ARRIVE)
             turn_limit = max(max_turn, SIGHTED_MAX_TURN)
         gain = steer * max(target.detail, MIN_STEER_DETAIL) / DEFAULT_DETAIL
+        slow = short_hop_factor(targets[index - 1], target, stride, turn_limit)
+        if slow < 1.0:
+            hop = math.dist((targets[index - 1].x, targets[index - 1].y), (target.x, target.y))
+            stride = max(MIN_STRIDE, stride * slow)
+            arrive = min(arrive, max(stride * FINE_ARRIVE, hop * HOP_ARRIVE))
+            turn_limit = max(turn_limit, SIGHTED_MAX_TURN)
+            gain = max(gain, steer / slow)
         for _ in range(step_budget(position, target, stride, turn_limit)):
             distance = math.dist(position, (target.x, target.y))
             if distance < arrive:
@@ -218,6 +251,19 @@ def hand_walk(
     return points, owners
 
 
+def short_hop_factor(previous: Landmark, target: Landmark, stride: float, max_turn: float) -> float:
+    """1 for an ordinary hop; less (down to SHORT_HOP_FLOOR) the shorter the hop is against
+    the hand's turning radius. Passing landmarks of a smoothed route only show the way and
+    never slow the hand."""
+    if target.passing:
+        return 1.0
+    radius = stride / max(max_turn, 0.05)
+    hop = math.dist((previous.x, previous.y), (target.x, target.y))
+    if hop >= SHORT_HOP * radius:
+        return 1.0
+    return max(SHORT_HOP_FLOOR, hop / (SHORT_HOP * radius))
+
+
 def step_budget(position: Point, target: Landmark, stride: float, max_turn: float) -> int:
     """How many steps the hand spends on one landmark before it gives up and moves on.
 
@@ -240,6 +286,7 @@ def aimed_targets(
     """
     drift_x = drift_y = 0.0
     targets: list[Landmark] = []
+    previous: Landmark | None = None  # the aimed landmark before this one
     for mark in landmarks:
         if mark.passing:
             targets.append(mark)
@@ -251,6 +298,9 @@ def aimed_targets(
             drift_x = drift_x * memory + rng.gauss(0, spread)
             drift_y = drift_y * memory + rng.gauss(0, spread)
         miss = error * (FINE_ERROR_FACTOR if fine else 1.0)
+        if previous is not None:
+            miss = min(miss, HOP_MISS * math.dist((previous.x, previous.y), (mark.x, mark.y)))
+        previous = mark
         offset_x, offset_y = (0.0, 0.0) if mark.detail >= SIGHTED else (drift_x, drift_y)
         x = mark.x + offset_x + rng.gauss(0, miss)
         y = mark.y + offset_y + rng.gauss(0, miss)

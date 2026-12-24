@@ -1,4 +1,4 @@
-"""Command-line interface: `nicolaides render | styles | style | check | scene-format`."""
+"""Command-line interface: `nicolaides render | styles | style | check | scene-format | joints`."""
 
 import argparse
 import sys
@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Any
 
 from .errors import SceneError, StyleError
+from .photo_joints import MIN_CONFIDENCE, PhotoJointsError, photo_figure
 from .png import PngBackendError
 from .render import render, resolve_style, summary, write_outputs
 from .scene import load_scene, parse_scene, scene_format_doc
+from .lint import limits_text, scene_warnings
 from .style import list_builtin_styles, load_style, parse_style, style_prompt_text, style_source
 
 
@@ -20,7 +22,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.run(args)
-    except (SceneError, StyleError, PngBackendError, ValueError) as exc:
+    except (SceneError, StyleError, PngBackendError, PhotoJointsError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -56,10 +58,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("check", help="validate a style or scene file")
     check.add_argument("file", help="a style or scene .toml file")
+    check.add_argument("--style", help="for a scene: the style to check it against (default: the scene's)")
     check.set_defaults(run=run_check)
 
     doc = commands.add_parser("scene-format", help="print the scene format reference")
     doc.set_defaults(run=run_scene_format)
+
+    joints = commands.add_parser(
+        "joints", help="print a figure subject with the joints of the person in a photo (needs the photo extra)"
+    )
+    joints.add_argument("photo", help="an image file with one person")
+    joints.add_argument("--model", help="MediaPipe pose model .task file (default: $NICOLAIDES_POSE_MODEL, then the cache)")
+    joints.add_argument("--scale", type=float, default=1.0, help="canvas px per photo px (default 1)")
+    joints.add_argument(
+        "--min-confidence", type=float, default=MIN_CONFIDENCE,
+        help=f"joints the detector is less sure of are left out (default {MIN_CONFIDENCE})",
+    )
+    joints.add_argument("--id", default="person", help='id of the subject (default "person")')
+    joints.set_defaults(run=run_joints)
     return parser
 
 
@@ -88,6 +104,7 @@ def run_styles(args: argparse.Namespace) -> int:
 def run_style(args: argparse.Namespace) -> int:
     style = load_style(args.name)
     print(style_prompt_text(style))
+    print(limits_text(style))
     print("--- TOML ---")
     print(style_source(args.name))
     return 0
@@ -100,9 +117,14 @@ def run_check(args: argparse.Namespace) -> int:
     text = path.read_text(encoding="utf-8")
     if looks_like_scene(text):
         scene = parse_scene(text, str(path))
-        if scene.style is not None:
-            resolve_style(scene, None, None)
         print(f"OK: scene {path} ({len(scene.subjects)} subjects)")
+        style_name = args.style or scene.style
+        if style_name is None:
+            print("no style named (in the scene or with --style): warnings need one")
+        else:
+            style = resolve_style(scene, style_name, None)
+            for warning in scene_warnings(scene, style):
+                print(f"warning: {warning}")
     else:
         style = parse_style(text, str(path))
         print(f"OK: style {path} ({style.meta.id or path.stem})")
@@ -111,6 +133,11 @@ def run_check(args: argparse.Namespace) -> int:
 
 def run_scene_format(args: argparse.Namespace) -> int:
     print(scene_format_doc())
+    return 0
+
+
+def run_joints(args: argparse.Namespace) -> int:
+    print(photo_figure(args.photo, args.model, args.scale, args.min_confidence, args.id))
     return 0
 
 

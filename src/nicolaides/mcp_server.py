@@ -10,6 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import Image, MCPServer
 
 from .errors import StyleError
+from .lint import limits_text
 from .png import PngBackendError, svg_to_png
 from .render import RenderResult, render, summary
 from .scene import parse_scene, scene_format_doc
@@ -22,35 +23,26 @@ Nicolaides draws pictures by hand: every mark is a simulated pen moving through 
 landmarks you give it. You describe WHAT to draw as a scene (TOML); a style says HOW.
 
 Workflow:
-1. list_styles, then get_style(name): read the style's description, do and don't lists.
-2. scene_format: read the scene format once (subjects, routes, landmarks, an example).
-3. Write a scene TOML and call render_scene. You get the picture back: look at it.
-4. Fix what is off (a landmark in the wrong place, a route in a clumsy order, a missing
-   part) and render again. Keep the seed to change only what you edited; change the seed
-   for a different take. Pass save_to (an absolute .png path) to keep the files.
+1. list_styles, then get_style(name): its do and don't lists and its Limits line (the
+   smallest form it can draw) are part of the brief.
+2. scene_format, once: every subject kind and key, with an example.
+3. Write a scene and call render_scene. Clear the warnings in its report (a form too small
+   for the style, a travel line that will show, landmarks off the canvas).
+4. Look at the picture. A loose or crooked line is the style. Count fingers, limbs and
+   eyes, and name every shape: one you cannot name is an artifact, so find the route that
+   made it, fix the scene and render again with the same seed. A new seed is a new take.
+   Pass save_to (an absolute .png path) to keep the files.
 
-Rules for composing a scene:
-- Routes are the path a hand takes, in the order it would go: start where a person would
-  start, go around a shape in one direction, keep the travel between routes short.
-- Give landmarks, not shapes: 5-12 rough points per contour. The hand adds the wobble,
-  overshoot and drift; do not try to draw circles or smooth curves with many points.
-  Give a round form smooth = true: the line then bends through its few points.
-  Use spiral/zigzag helpers for eyes, curls and shading. Mark fine work (eyes, mouth) with
-  detail >= 0.6.
-- Painter's order: subjects are drawn in the style's subjects_order (file order within a
-  kind); later is on top and covers what is behind. Put the background things first.
-  cover = ["route"] on a drawing covers exactly that outline (legs, an arch), [] nothing.
-- Shading is a drawing fill of the band between two of its routes: kind = "scribble"
-  (solid black), "hatching" (thin parallel strokes; angle, gap, cross) or "screentone"
-  (manga dot tone; angle, gap, dot, fade). Grey goes exactly between the two routes.
-  Don't fake grey with zigzags. A fill can also use area = "route" (a closed route; give
-  that route draw = false to keep its edge un-inked). A kind = "tone" subject is a zone of
-  screentone or hatching outlined by hand (points; pattern, fade, outline): grey anywhere,
-  like cut tone film. "background.box" in [overrides] keeps the background inside a box
-  (e.g. an empty caption zone).
-- Use part = head/body/limb/eye and side = left/right so the style's proportions apply.
+Composing:
+- A person is kind = "figure" (joints or a named pose): the engine builds the body, the
+  hands and what hides what. Raw routes are for what a figure cannot do.
+- A route is the path a hand takes: 5-12 rough landmarks per contour, in the order a hand
+  would go, each route starting near where the last one ended. smooth = true for a round
+  form; detail >= 0.6 for fine work (eyes, a mouth).
+- Subjects are drawn back to front; later covers earlier.
+- Grey is a fill (hatching or screentone) or a tone subject, never a zigzag route.
+- A part that should be bigger is drawn bigger: styles bend a whole drawing, not one part.
 - Lettering: A-Z 0-9 . , ! ? ' - : and the heart; lowercase is drawn as uppercase.
-- Coordinates are px in the canvas (default 700x990), x right, y down.
 """
 
 
@@ -72,7 +64,7 @@ def get_style(name: str) -> str:
         source = style_source(name)
     except StyleError as exc:
         return f"Error: {exc}"
-    return f"{style_prompt_text(style)}\n--- style TOML ---\n{source}"
+    return f"{style_prompt_text(style)}\n{limits_text(style)}\n\n--- style TOML ---\n{source}"
 
 
 def scene_format() -> str:
