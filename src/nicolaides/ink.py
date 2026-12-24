@@ -10,6 +10,8 @@ Nib kinds (`nib.kind`):
 - `chisel` (oneline2 `chisel`): base width × (min_ratio .. max_ratio by the direction of travel
   against the nib `angle`) × pressure; `end_taper` as given.
 - `round`: base width × pressure, no direction term; short rounded ends from `end_taper`.
+- `dots`: like `round`, but the pen leaves separate touches: close together where the hand is
+  slow, spread out where it is fast (`pen_dots.py`).
 
 Pressure (`[pressure]`): each step, with chance `change_chance`, the hand picks a new target
 pressure in `range` (oneline2). Pressure follows the target at rate `smoothing` and also
@@ -23,13 +25,14 @@ import random
 from collections.abc import Sequence
 
 from .base_types import InkPath, Point
+from .pen_dots import dot_marks
 from .style_types import Nib, Pressure
 
 CHUNK = 70  # points per polygon
 CHUNK_OVERLAP = 2  # points shared with each neighbouring chunk
 TAPER_RANDOM = (0.6, 1.4)  # taper nib: end_taper fractions randomized by this factor
-TAPER_FLOOR = {"taper": 0.08, "chisel": 0.12, "round": 0.35}  # thinnest end, × width
-TAPER_POWER = {"taper": 0.6, "chisel": 0.6, "round": 0.5}
+TAPER_FLOOR = {"taper": 0.08, "chisel": 0.12, "round": 0.35, "dots": 0.35}  # thinnest end, × width
+TAPER_POWER = {"taper": 0.6, "chisel": 0.6, "round": 0.5, "dots": 0.5}
 CHISEL_SPAN = 2  # chisel direction is measured over i-2 .. i+2
 
 
@@ -52,6 +55,15 @@ def ink_line(
     if len(points) < 2:
         return []
     half_widths = line_half_widths(points, nib, pressure, rng, width=width, end_taper=end_taper)
+    return line_polygons(points, half_widths, nib, color, opacity, rng)
+
+
+def line_polygons(
+    points: Sequence[Point], half_widths: Sequence[float], nib: Nib, color: str, opacity: float, rng: random.Random
+) -> list[InkPath]:
+    """The ink of one line: separate touches for the `dots` nib, a solid line for the others."""
+    if nib.kind == "dots":
+        return dot_marks(points, half_widths, nib, color, opacity, rng)
     return chunked_polygons(points, half_widths, color, opacity)
 
 
@@ -93,7 +105,7 @@ def ink_segments(
         weight = 1.0 if weights is None else weights[k]
         even = steady is not None and steady[k]
         widths = [shape[i] * weight * (1.0 if even else pressures[i]) for i in range(start, end)]
-        result.append(chunked_polygons(points[start:end], widths, color, 1.0))
+        result.append(line_polygons(points[start:end], widths, nib, color, 1.0, rng))
     return result
 
 

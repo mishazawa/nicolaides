@@ -88,7 +88,7 @@ Each style has two parts:
 | Section | What it controls |
 |---|---|
 | `[line]`, `[line.blind]` | How the pen moves: step, steering, wandering, misses, overshoot. Also *blind drift*, an error that builds up because the eye never checks the paper, and how much the hand slows down on details |
-| `[nib]`, `[pressure]` | Thick and thin: chisel or taper nib, nib angle, width range, pressure swells |
+| `[nib]`, `[pressure]` | Thick and thin: chisel, taper, round or dots nib, nib angle, width range, pressure swells. The `dots` nib leaves separate touches: `dot_gap` is the space between them (at a stop, at full speed), `dot_speedup` how far from a stop the hand reaches full speed, `dot_hesitation` how often it slows down for no reason |
 | `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free (then it also lifts where a route doubles back). Also the draw order by subject kind |
 | `[lettering]` | Text, which is always legible even in blind styles |
 | `[proportions]` | How far proportions may break: head and body scale, tilt, asymmetry |
@@ -101,6 +101,7 @@ Each style has two parts:
 |---|---|
 | [`blind-contour`](src/nicolaides/styles/blind-contour.toml) | One continuous line per subject, drawn blind. Broken proportions and a chisel nib, so lines go thick and thin. The pen lifts only between subjects |
 | [`brush-manga`](src/nicolaides/styles/brush-manga.toml) | A hand-inked manga panel. Contours are built from several strokes, blacks are scribbled, objects are whited out back to front, and the background is wind lines |
+| [`dotted-contour`](src/nicolaides/styles/dotted-contour.toml) | A bare outline left by a pen that dots. Dots crowd at corners and details, where the hand is slow, and spread out along long edges. No blacks, no background, contours stop before they close |
 
 The same scene, [`examples/dog.toml`](examples/dog.toml), in both:
 

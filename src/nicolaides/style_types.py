@@ -55,12 +55,15 @@ class Line:
 
 @dataclass(frozen=True)
 class Nib:
-    kind: str = choice("taper", "chisel", "round", "taper")
+    kind: str = choice("taper", "chisel", "dots", "round", "taper")
     base_width: float = 3.4
     angle: float = 38.0  # chisel only: degrees; thick across it, thin along it
     min_ratio: float = 0.22  # chisel only: thinnest part relative to base
     max_ratio: float = 1.55  # chisel only: thickest part relative to base
     end_taper: tuple[float, float] = (0.18, 0.30)  # fraction of the line to thin in / out
+    dot_gap: tuple[float, float] = (0.8, 4.5)  # dots only: px between touches when slow / at full speed
+    dot_speedup: float = 26.0  # dots only: px from a stop (end, corner) until the hand is at full speed
+    dot_hesitation: float = 120.0  # dots only: a random slow-down about every this many px; 0 = none
 
 
 @dataclass(frozen=True)

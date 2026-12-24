@@ -109,6 +109,9 @@ Goal: a human opens any file and edits it without learning a framework.
   turns (> 125°), so one-line scenes (legs drawn down and up) also work for brush styles.
 - **Every enum value in the style spec is implemented in v1**, through the hand (rule 1):
   - `nib.kind = "round"`: width = `base_width` × pressure, no angle term.
+  - `nib.kind = "dots"` (`pen_dots.py`): the pen touches the paper at an even rhythm while the hand
+    changes speed, so touches crowd at ends, corners and random hesitations and spread out between
+    them. Each touch is a short piece of the hand's path. White-out always uses a solid nib.
   - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
     tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
   - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and
