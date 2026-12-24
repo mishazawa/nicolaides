@@ -1,0 +1,69 @@
+# A standing person, front view: the worked example for figures.md.
+# Built joints first (head = 100 px, figure = 7.5 heads), then contours around the joints.
+#   nicolaides render person.toml --style book-ink -o person.png
+# Joints:  chin 200 | shoulders y 240, x 278 / 422 | elbows y 372 | wrists y 484
+#          hips y 470 | crotch y 505 | knees y 660 | ankles y 832 | soles y 852
+
+seed = 4
+
+[canvas]
+size = [700, 990]
+
+[overrides]
+"proportions.asymmetry" = 0.0      # a person's right side must not droop like a dog's ear
+"background.kind" = "none"
+
+[[subjects]]
+id = "person"
+kind = "drawing"
+routes = [
+  # head: an egg, wider at the temples, closed. Hair is a band between two routes.
+  {id = "face", part = "head", smooth = true, points = [[350, 104], [384, 116], [390, 150], [380, 184], [350, 202], [320, 184], [310, 150], [316, 116], [350, 104]]},
+  {id = "hair_top", part = "head", smooth = true, points = [[308, 152], [306, 112], [350, 92], [394, 112], [392, 152]]},
+  {id = "hair_line", part = "head", smooth = true, points = [[392, 152], [380, 128], [350, 132], [326, 124], [308, 152]]},
+  # face: a few marks, all fine work
+  {id = "brow_l", part = "head", points = [[324, 146, 0.7], [340, 143, 0.7]]},
+  {id = "brow_r", part = "head", points = [[360, 143, 0.7], [376, 146, 0.7]]},
+  {id = "eye_l", part = "eye", side = "left", points = [[326, 155, 0.8], [333, 152, 0.8], [340, 155, 0.8]]},
+  {id = "eye_r", part = "eye", side = "right", points = [[360, 155, 0.8], [367, 152, 0.8], [374, 155, 0.8]]},
+  {id = "nose", part = "head", points = [[350, 158, 0.7], [347, 172, 0.7], [354, 174, 0.7]]},
+  {id = "mouth", part = "head", points = [[338, 186, 0.7], [350, 189, 0.7], [362, 186, 0.7]]},
+  # neck, then the shirt: shoulder -> sleeve hem -> side -> hem, each side top to bottom
+  {id = "neck_l", part = "body", points = [[336, 198], [334, 222]]},
+  {id = "neck_r", part = "body", points = [[364, 198], [366, 222]]},
+  {id = "collar", part = "body", smooth = true, points = [[334, 222], [350, 232], [366, 222]]},
+  {id = "shirt_l", part = "body", points = [[334, 222], [290, 236], [272, 250], [258, 318]]},
+  {id = "sleeve_l", part = "body", points = [[258, 318], [286, 324]]},
+  {id = "side_l", part = "body", points = [[290, 296], [296, 380], [292, 486]]},
+  {id = "shirt_r", part = "body", points = [[366, 222], [410, 236], [428, 250], [442, 318]]},
+  {id = "sleeve_r", part = "body", points = [[442, 318], [414, 324]]},
+  {id = "side_r", part = "body", points = [[410, 296], [404, 380], [408, 486]]},
+  {id = "hem", part = "body", points = [[292, 486], [350, 492], [408, 486]]},
+  # arms: outer edge down to the wrist, inner edge back up. The elbow is a slight bend at y 372.
+  {id = "arm_l_out", part = "body", points = [[261, 320], [252, 372], [250, 430], [246, 484]]},
+  {id = "arm_l_in", part = "body", points = [[268, 486], [276, 430], [280, 372], [283, 326]]},
+  {id = "arm_r_out", part = "body", points = [[439, 320], [448, 372], [450, 430], [454, 484]]},
+  {id = "arm_r_in", part = "body", points = [[432, 486], [424, 430], [420, 372], [417, 326]]},
+  # hands: a mitten (back of the hand and the four fingers as one shape), then the thumb,
+  # then two short lines between fingers. No separate fingers at this size.
+  {id = "hand_l", part = "body", smooth = true, points = [[246, 484, 1.0], [240, 512, 1.0], [244, 544, 1.0], [254, 556, 1.0], [264, 546, 1.0], [268, 486, 1.0]]},
+  {id = "thumb_l", part = "body", smooth = true, points = [[268, 494, 1.0], [278, 510, 1.0], [276, 526, 1.0], [268, 518, 1.0]]},
+  {id = "fingers_l", part = "body", points = [[250, 530, 1.0], [251, 550, 1.0]]},
+  {id = "fingers_l2", part = "body", points = [[258, 530, 1.0], [258, 553, 1.0]]},
+  {id = "hand_r", part = "body", smooth = true, points = [[454, 484, 1.0], [460, 512, 1.0], [456, 544, 1.0], [446, 556, 1.0], [436, 546, 1.0], [432, 486, 1.0]]},
+  {id = "thumb_r", part = "body", smooth = true, points = [[432, 494, 1.0], [422, 510, 1.0], [424, 526, 1.0], [432, 518, 1.0]]},
+  {id = "fingers_r", part = "body", points = [[450, 530, 1.0], [449, 550, 1.0]]},
+  {id = "fingers_r2", part = "body", points = [[442, 530, 1.0], [442, 553, 1.0]]},
+  # trousers: outer edge hip -> knee -> ankle, inner edge crotch -> knee -> ankle.
+  # The knee is where the outline narrows and changes direction (y 660).
+  {id = "leg_l_out", part = "body", points = [[292, 486], [286, 560], [296, 660], [300, 750], [304, 832]]},
+  {id = "leg_l_in", part = "body", points = [[348, 508], [342, 580], [336, 660], [336, 750], [334, 832]]},
+  {id = "leg_r_out", part = "body", points = [[408, 486], [414, 560], [404, 660], [400, 750], [396, 832]]},
+  {id = "leg_r_in", part = "body", points = [[352, 508], [358, 580], [364, 660], [364, 750], [366, 832]]},
+  {id = "knee_l", part = "body", points = [[304, 664, 0.6], [318, 670, 0.6]]},
+  {id = "knee_r", part = "body", points = [[396, 664, 0.6], [382, 670, 0.6]]},
+  # shoes: closed, toes turned a little outward, flat sole on the ground line (y 852)
+  {id = "shoe_l", part = "body", smooth = true, points = [[304, 830], [282, 838], [270, 850], [276, 856], [336, 856], [338, 846], [334, 830]]},
+  {id = "shoe_r", part = "body", smooth = true, points = [[396, 830], [418, 838], [430, 850], [424, 856], [364, 856], [362, 846], [366, 830]]},
+]
+fills = [{kind = "scribble", between = ["hair_top", "hair_line"]}]

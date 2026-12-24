@@ -182,6 +182,21 @@ What the engine must provide for it:
 - Keep `plugin.toml` `[[commands]]`/`[[config]]` and `INSTRUCTIONS.md` in step with the CLI
   and scene format when they change.
 
+## Claude Code plugin: the drawing skill
+
+The repo root is also a Claude Code plugin (`.claude-plugin/plugin.json`, `marketplace.json`)
+that starts `nicolaides-mcp` (`mcpServers` in `plugin.json`, not a root `.mcp.json`, which
+this repo's own sessions would load too) and has one skill, `skills/nicolaides/`: `SKILL.md` (how to draw with the engine: run it, the
+look-and-fix loop, per-style limits), `figures.md` (people and animals, joints first) and
+`person.toml` (worked example, must render in every built-in style). `.claude/skills/nicolaides`
+is a link to it, so sessions in this repo have the skill too.
+
+- To draw a picture in this repo, follow that skill. Never write separate drawing code.
+- Keep it in step with the engine: a new style goes into the skill's styles table (smallest
+  shape = 2 × `line.step` / `line.max_turn`), a new CLI command into its commands table.
+- Bump `version` in `.claude-plugin/plugin.json` when the skill changes: installed copies
+  update only then.
+
 ## Porting from prototypes
 
 Port, don't reinvent — these algorithms were validated on rendered images:

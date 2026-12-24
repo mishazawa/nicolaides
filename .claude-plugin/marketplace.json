@@ -1,0 +1,12 @@
+{
+  "name": "nicolaides",
+  "description": "The Nicolaïdes drawing engine as a Claude Code plugin",
+  "owner": {"name": "mishazawa"},
+  "plugins": [
+    {
+      "name": "nicolaides",
+      "source": "./",
+      "description": "Draw with the Nicolaïdes engine: scene TOML in, hand-drawn PNG out"
+    }
+  ]
+}

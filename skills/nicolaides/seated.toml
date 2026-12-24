@@ -1,0 +1,140 @@
+# A woman sits on a chair in profile and reads a book; a cat sits on the floor.
+# The worked example for a side view, a seated pose, overlap (white-out, cover) and objects.
+#   nicolaides render seated.toml -o seated.png
+# Head = 100 px. Ground line y 650.
+# Joints: crown 80 | chin 180 | shoulder (175, 235) | elbow (198, 365) | wrist (308, 332)
+#         hand tip (380, 315) | hip (160, 440) | knee (350, 450) | ankle (357, 622) | sole 650
+# Lengths: upper arm 132, forearm 115, hand 75, thigh 190, shin 172, foot 115.
+# Draw order, back to front: chair, far leg, woman, book, near arm and hand, cat.
+
+style = "book-ink"
+seed = 7
+
+[canvas]
+size = [790, 730]
+
+[overrides]
+"proportions.asymmetry" = 0.0
+"occlusion.mode" = "whiteout"
+
+# ── chair, behind everything ────────────────────────────────────────────────
+[[subjects]]
+id = "chair"
+kind = "drawing"
+cover = []
+routes = [
+  {id = "back", points = [[106, 486], [84, 202], [102, 196], [122, 486]]},
+  {id = "seat_top", points = [[106, 486], [312, 486]]},
+  {id = "seat_front", points = [[312, 486], [312, 504]]},
+  {id = "seat_bottom", points = [[312, 504], [106, 504]]},
+  {id = "leg_rear", points = [[108, 504], [96, 650], [111, 650], [123, 504]]},
+  {id = "leg_front", points = [[290, 504], [296, 650], [311, 650], [306, 504]]},
+  {id = "rung", points = [[118, 586], [293, 586]]},
+]
+
+# ── far leg: only the shin and the shoe show, a little ahead of the near one ──
+[[subjects]]
+id = "far_leg"
+kind = "drawing"
+cover = []
+routes = [
+  {id = "shin_front", points = [[389, 574], [404, 616]]},
+  {id = "shoe", points = [[400, 617], [424, 622], [462, 630], [480, 643], [474, 650], [436, 650]]},
+]
+
+# ── the woman ───────────────────────────────────────────────────────────────
+[[subjects]]
+id = "woman"
+kind = "drawing"
+cover = ["sil", "shin_sil", "shoe"]
+routes = [
+  # silhouettes for white-out only
+  {id = "sil", draw = false, points = [[158, 212], [130, 270], [128, 350], [135, 410], [120, 465], [130, 480], [330, 482], [324, 572], [390, 570], [382, 445], [365, 422], [220, 405], [215, 360], [230, 290], [202, 212]]},
+  {id = "shin_sil", draw = false, points = [[338, 570], [344, 622], [370, 622], [378, 570]]},
+  # hair: a black cap between the skull line and the hairline, and a bun
+  {id = "hair_top", part = "head", smooth = true, points = [[216, 90], [190, 78], [156, 88], [138, 122], [146, 154], [165, 172]]},
+  {id = "hair_line", part = "head", smooth = true, points = [[165, 172], [174, 148], [182, 124], [202, 112], [216, 90]]},
+  {id = "bun", part = "head", smooth = true, points = [[142, 116], [126, 112], [114, 128], [118, 146], [134, 152], [144, 142], [142, 116]]},
+  # profile, facing right
+  {id = "profile", part = "head", points = [[216, 90], [231, 114], [233, 128], [248, 146], [235, 151], [238, 160], [234, 168], [231, 178], [216, 185]]},
+  {id = "jaw", part = "head", smooth = true, points = [[216, 185], [194, 176], [178, 158]]},
+  {id = "brow", part = "head", points = [[210, 118, 0.7], [226, 115, 0.7]]},
+  {id = "eye", part = "eye", points = [[213, 128, 0.8], [220, 131, 0.8], [227, 130, 0.8]]},
+  {id = "mouth", part = "head", points = [[226, 163, 0.8], [236, 161, 0.8]]},
+  # neck
+  {id = "neck_back", part = "body", points = [[164, 174], [158, 212]]},
+  {id = "neck_front", part = "body", points = [[204, 182], [202, 212]]},
+  {id = "collar", part = "body", smooth = true, points = [[158, 212], [180, 220], [202, 212]]},
+  # dress: back line down to the seat, front line down to the lap
+  {id = "back", part = "body", smooth = true, points = [[158, 212], [132, 270], [128, 350], [135, 410], [121, 462], [130, 484]]},
+  {id = "front", part = "body", smooth = true, points = [[202, 212], [222, 250], [230, 290], [216, 360], [220, 405]]},
+  # skirt over the thigh, falling from the knee
+  {id = "lap", part = "body", smooth = true, points = [[220, 405], [300, 410], [365, 422], [382, 445]]},
+  {id = "skirt_front", part = "body", points = [[382, 445], [387, 530], [390, 570]]},
+  {id = "skirt_back", part = "body", points = [[330, 488], [328, 540], [324, 572]]},
+  {id = "hem", part = "body", points = [[324, 572], [390, 570]]},
+  {id = "fold_knee", part = "body", points = [[366, 450], [358, 490]]},
+  # shin and shoe
+  {id = "shin_front", part = "body", points = [[378, 572], [370, 620]]},
+  {id = "shin_back", part = "body", points = [[338, 572], [344, 620]]},
+  {id = "shoe", part = "body", smooth = true, points = [[344, 618], [337, 636], [340, 650], [420, 650], [442, 647], [438, 636], [404, 626], [372, 618], [344, 618]]},
+]
+fills = [
+  {kind = "scribble", between = ["hair_top", "hair_line"]},
+  {kind = "scribble", area = "bun"},
+  {kind = "scribble", area = "shoe"},
+]
+
+# ── the book, in front of the body, behind the hand ─────────────────────────
+[[subjects]]
+id = "book"
+kind = "drawing"
+cover = ["cover"]
+routes = [
+  {id = "cover", points = [[336, 342], [416, 324], [430, 232], [350, 250], [336, 342]]},
+  {id = "pages", points = [[350, 250], [328, 260], [319, 343], [336, 342]]},
+  {id = "title_1", points = [[368, 264, 0.7], [410, 254, 0.7]]},
+  {id = "title_2", points = [[372, 277, 0.7], [400, 270, 0.7]]},
+]
+
+# ── near arm and hand, over the body and the book ───────────────────────────
+[[subjects]]
+id = "arm"
+kind = "drawing"
+cover = ["arm_sil", "hand"]
+routes = [
+  {id = "arm_sil", draw = false, points = [[155, 242], [175, 222], [198, 246], [208, 290], [216, 342], [250, 336], [310, 320], [306, 346], [250, 370], [182, 378], [168, 310]]},
+  {id = "shoulder", part = "body", smooth = true, points = [[155, 244], [160, 228], [176, 220], [192, 228], [200, 250]]},
+  {id = "sleeve_hem", part = "body", points = [[166, 302], [210, 294]]},
+  {id = "upper_out", part = "body", points = [[155, 244], [168, 310], [182, 376]]},
+  {id = "fore_under", part = "body", points = [[182, 376], [250, 370], [306, 346]]},
+  {id = "fore_top", part = "body", points = [[310, 320], [250, 336], [218, 344]]},
+  {id = "upper_in", part = "body", points = [[216, 340], [208, 290], [200, 252]]},
+  # hand: a mitten whose fingers lie on the book's cover
+  {id = "hand", part = "body", smooth = true, points = [[310, 320, 1.0], [342, 308, 1.0], [376, 300, 1.0], [388, 310, 1.0], [380, 326, 1.0], [344, 340, 1.0], [306, 346, 1.0]]},
+  {id = "finger_1", part = "body", points = [[354, 316, 1.0], [380, 309, 1.0]]},
+  {id = "finger_2", part = "body", points = [[352, 326, 1.0], [379, 318, 1.0]]},
+]
+
+# ── the cat, sitting on the floor, looking at the woman ─────────────────────
+# Joints: head centre (545, 480) | shoulder (555, 540) | hip (605, 600) | paws y 650
+[[subjects]]
+id = "cat"
+kind = "drawing"
+routes = [
+  {id = "head", part = "head", smooth = true, points = [[545, 446], [575, 456], [582, 482], [568, 508], [542, 514], [518, 504], [510, 480], [520, 456], [545, 446]]},
+  {id = "ear_l", part = "head", points = [[516, 462], [512, 424], [536, 447]]},
+  {id = "ear_r", part = "head", points = [[556, 447], [580, 422], [581, 466]]},
+  {id = "eye_l", part = "eye", points = [[522, 480, 0.8], [528, 476, 0.8], [534, 480, 0.8]]},
+  {id = "eye_r", part = "eye", points = [[548, 480, 0.8], [554, 476, 0.8], [560, 480, 0.8]]},
+  {id = "nose", part = "head", points = [[536, 492, 0.8], [541, 497, 0.8], [546, 492, 0.8]]},
+  {id = "whisker_l", part = "head", points = [[520, 496, 0.8], [494, 492, 0.8]]},
+  {id = "whisker_r", part = "head", points = [[564, 496, 0.8], [590, 490, 0.8]]},
+  {id = "back", part = "body", smooth = true, points = [[574, 504], [616, 550], [636, 606], [626, 648]]},
+  {id = "chest", part = "body", smooth = true, points = [[528, 512], [520, 570], [522, 646]]},
+  {id = "paws", part = "body", smooth = true, points = [[522, 646], [512, 650], [560, 650], [552, 640]]},
+  {id = "front_leg", part = "body", points = [[554, 556], [552, 640]]},
+  {id = "haunch", part = "body", smooth = true, points = [[598, 572], [572, 602], [576, 640], [590, 650]]},
+  {id = "floor", part = "body", points = [[560, 650], [626, 650]]},
+  {id = "tail", part = "body", smooth = true, points = [[628, 630], [674, 644], [700, 616], [688, 586], [676, 592], [682, 612], [668, 624], [632, 616]]},
+]

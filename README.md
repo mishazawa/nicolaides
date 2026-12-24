@@ -77,6 +77,22 @@ Claude Desktop (`claude_desktop_config.json`):
 
 If Claude Desktop can't find `uvx`, put its full path in `command` (`which uvx`).
 
+### Claude Code plugin (the drawing skill)
+
+The repo is also a Claude Code plugin: it starts the MCP server above (needs `uv`) and adds
+one skill, `nicolaides`. With it, "draw it with Nicolaïdes" makes Claude write a scene,
+render it with the engine, look at the picture and fix the scene, instead of writing drawing
+code of its own.
+
+```
+/plugin install nicolaides --marketplace mishazawa/nicolaides
+```
+
+On Claude Code before 2.1.275: `/plugin marketplace add mishazawa/nicolaides`, then
+`/plugin install nicolaides@nicolaides`. The skill is `skills/nicolaides/`: `SKILL.md` (the
+loop and the rules), `figures.md` (people and animals, joints first) and `person.toml` (a
+worked example).
+
 ## Style format
 
 Each style has two parts:
