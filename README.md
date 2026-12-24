@@ -107,7 +107,7 @@ code of its own.
 
 On Claude Code before 2.1.275: `/plugin marketplace add mishazawa/nicolaides`, then
 `/plugin install nicolaides@nicolaides`. The skill is `skills/nicolaides/`: `SKILL.md` (the
-loop and the rules), `figures.md` (people and animals) and the worked examples `figure.toml`, `person.toml` and
+loop and the rules), `figures.md` (people as `figure` subjects), `by-hand.md` (raw routes, animals, objects) and the worked examples `figure.toml`, `person.toml` and
 `seated.toml`.
 
 ## Style format
@@ -139,11 +139,20 @@ Each style has two parts:
 | [`book-ink`](src/nicolaides/styles/book-ink.toml) | An old pen-and-ink book illustration on bare paper. A bold contour that swells and thins, one or two solid blacks, short hatching on small dark things |
 | [`dry-brush`](src/nicolaides/styles/dry-brush.toml) | A wide, half-dry brush pen. Every stroke is made of bristles: streaks along its length, dry gaps where the hand is fast or light, ragged ends. For hair, fur, grass and anything drawn as strokes side by side |
 
-The same scene, [`examples/dog.toml`](examples/dog.toml), in both:
+The same scene, [`examples/dog.toml`](examples/dog.toml), in the first two:
 
 <p>
 <img src="docs/examples/dog-blind-contour.png" width="300" alt="The dog in blind-contour: one wandering chisel line per subject, a big tilted head, a long droopy right ear, spiral eyes">
 <img src="docs/examples/dog-brush-manga.png" width="300" alt="The dog in brush-manga: black scribbled ears with white shine strokes, wind lines behind, lettering in a whited-out bubble">
+</p>
+
+And in [`dry-brush`](src/nicolaides/styles/dry-brush.toml), next to two people drawn from
+skeletons ([`figure.toml`](skills/nicolaides/figure.toml): one from joints, one from the named
+pose `walk`), in `book-ink`:
+
+<p>
+<img src="docs/examples/dog-dry-brush.png" width="300" alt="The dog in dry-brush: every stroke is streaks of bristles with dry gaps, the ears are streaky blacks">
+<img src="docs/examples/figure-book-ink.png" width="420" alt="Two figures in book-ink: a man in a hat waving, a woman walking in profile">
 </p>
 
 ```bash

@@ -8,17 +8,20 @@ Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML 
 Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
 for the idea and the style format.
 
-**Status:** the engine works end to end: `examples/dog.toml` renders in both built-in styles
-(`docs/examples/*.png`). Built-in styles live in `src/nicolaides/styles/*.toml` (the knob spec;
-the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene format is in
-`src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the prototype's reference
-picture and `prototypes/` holds throwaway experiments.
+**Where things are:** built-in styles in `src/nicolaides/styles/*.toml` (the knob spec; the
+schema is the dataclasses in `src/nicolaides/style_types.py`); the scene format in
+`src/nicolaides/docs/scene-format.md`, the single reference for it (the CLI, the MCP server
+and both plugins' instructions point there, so a format change is documented there only);
+`docs/dog-one-line.png` is the prototype's reference picture; `prototypes/` holds throwaway
+experiments.
 
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
-line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
-chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line), `smooth_curve.py`, `outline_cover.py`, `figure.py` (a skeleton → a drawing's routes), `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
-one entry point the CLI, MCP server and director plugin call.
+line work, lettering; the `one_line` mode) → `svg_document.py` → `png.py`. `compose.py`
+uses `figure.py` (a skeleton → a drawing's routes), `hand.py` (the hand), `ink.py` (width,
+chunked polygons), `pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line),
+`proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes), `smooth_curve.py`,
+`outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py`.
+`render.py` is the one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
 
@@ -178,37 +181,20 @@ Goal: a human opens any file and edits it without learning a framework.
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
   also overlap order (later is on top).
 
-### Scene format (full reference for agents: `src/nicolaides/docs/scene-format.md`)
+### Scene format
 
-- Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
-  `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
-  (which is only the default); `output.scale` still comes from the style. Background is set by
-  the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
-- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | figure | frame | bubble | text | shadow | tone`.
-- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
-  helpers `spiral`, `zigzag`.
-  `fills = [{kind = "scribble" | "hatching" | "screentone", between = [route_a, route_b], ...}]`:
-  scribble is a solid black (skipped when `fills.solid_black = "none"`); hatching takes
-  `angle`, `gap`, `cross`; screentone `angle`, `gap`, `dot`, `fade` (skipped when
-  `fills.hatching` / `fills.screentone` is `"none"`).
-- `figure`: a person from a skeleton. `head_px` and either `joints` (the issue-#14 names
-  `L_sh`, `R_el`, `L_kn`, `nose`, ...; `[x, y]` or `[x, y, depth]`) or `pose` + `at` (+ `camera`);
-  `hands = {detail, left = {curl, shows}, right}`, `face`, `hair`, `body`, own `routes` / `fills` / `cover`.
-- `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
-- `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
-  `body` from its top center, `limb` stretched in y by `limb_length`, `eye` moves with the head.
-  Then `warp`: one smooth displacement of the whole drawing (random per drawing, RNG key
-  `"{seed}:{id}:warp"`), so proportions swim and nothing comes apart. Proportions are applied
-  once, in `compose_scene` (`with_proportions`), before anything is drawn from the routes.
-- Every subject takes `offset` and `scale` (`placement.py`, applied at parse time).
-- A route with `ink = "white"` (+ `width`) is its own stroke in the white colour, on top of
-  the drawing's fills and lines, never in a one line, not counted in `data-lines`.
-- `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
-  pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
-  `follows = "<drawing id>"` moves and stretches it with that drawing's feet as the style's
-  proportions move them (a smaller body lifts the feet), so one scene works in every style.
-- Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
-  uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
+The keys are in `src/nicolaides/docs/scene-format.md`; `tests/test_scene.py` parses its
+example. What that file does not say, because it is about the code:
+
+- Parse time (`scene.py`, `scene_subjects.py`): `smooth` adds passing landmarks; `offset` /
+  `scale` are applied by `placement.py`; a removed key (`side`) gets its own error.
+- `compose_scene` first turns figures into drawings, then applies `[proportions]` once
+  (`with_proportions`: per `part` as in `oneline2.py`, then `warp` with RNG key
+  `"{seed}:{id}:warp"`), then moves each `shadow` with the feet of the drawing it `follows`.
+  Nothing downstream transforms routes again.
+- A route with `ink = "white"` is its own stroke on top of the drawing's fills and lines,
+  never in a one line, not counted in `data-lines`.
+- `[canvas].size` wins over the style's `output.size`; `output.scale` comes from the style.
 
 ## reminiscor-director plugin
 
@@ -239,14 +225,17 @@ What the engine must provide for it:
 The repo root is also a Claude Code plugin (`.claude-plugin/plugin.json`, `marketplace.json`)
 that starts `nicolaides-mcp` (`mcpServers` in `plugin.json`, not a root `.mcp.json`, which
 this repo's own sessions would load too) and has one skill, `skills/nicolaides/`: `SKILL.md` (how to draw with the engine: run it, the
-look-and-fix loop, per-style limits), `figures.md` (people: the `figure` subject first, raw
-routes for the rest; animals) and the worked examples `figure.toml`, `person.toml`,
+look-and-fix loop, per-style limits), `figures.md` (people: the `figure` subject),
+`by-hand.md` (people in raw routes, animals, objects) and the worked examples `figure.toml`, `person.toml`,
 `seated.toml` (each must render in every built-in style). `.claude/skills/nicolaides`
 is a link to it, so sessions in this repo have the skill too.
 
 - To draw a picture in this repo, follow that skill. Never write separate drawing code.
-- Keep it in step with the engine: a new style goes into the skill's styles table (smallest
-  shape = 2 × `line.step` / `line.max_turn`), a new CLI command into its commands table.
+- Keep it in step with the engine: a new style goes into the skill's styles table (numbers
+  from the `Limits:` line of `nicolaides style <id>`), a new CLI command into its commands
+  table. A rule lives in one file: `SKILL.md` for composing and checking, `scene-format.md`
+  for keys. `INSTRUCTIONS.md` and the MCP server's `INSTRUCTIONS` hold only what is theirs
+  and point at those two.
 - Bump `version` in `.claude-plugin/plugin.json` when the skill changes: installed copies
   update only then.
 

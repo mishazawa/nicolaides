@@ -1,4 +1,4 @@
-# A standing person, front view: the worked example for figures.md.
+# A standing person, front view: the worked example for by-hand.md.
 # Built joints first (head = 100 px, figure = 7.5 heads), then contours around the joints.
 #   nicolaides render person.toml --style book-ink -o person.png
 # Routes are ordered for a pen that lifts. For a one-line style, reorder them as one walk.
