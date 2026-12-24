@@ -5,33 +5,41 @@ centers replaced by centers measured from the routes themselves:
 
 - `head` routes: scaled by `head_scale` about the center of all head routes, rotated by
   `head_tilt` degrees, lifted by `head_lift` px.
-- `eye` routes: move with the head (same transform). A `side = "right"` eye is then scaled
-  by `eye_size_ratio` about its own center.
+- `eye` routes: move with the head (same transform).
 - `body` routes: scaled by `body_scale` (x, y) from the top center of all body routes.
 - `limb` routes: move with the body (same transform, so they stay attached), then are
   stretched in y by `limb_length` from their own top.
-- `side = "right"` routes (any part except `eye`): stretched downward from their own top by
-  `1 + asymmetry` and leaned outward by `0.18 × asymmetry` (oneline2: 1.45 and 0.08 with
-  asymmetry 0.45): one ear droops far longer than the other.
-- routes without a part are not transformed.
-Neutral values (scales 1, tilt 0, lift 0, asymmetry 0, eye ratio 1) leave every route as is.
+- routes without a part are not moved by the transforms above.
+- `warp`: every route of the drawing, with a part or not, is then bent by one smooth
+  displacement of the whole drawing (`warp` px far, in bulges about `warp_size` px across).
+  Because the displacement is continuous, lines that met still meet: sizes and angles swim,
+  nothing comes apart. Its shape is random per drawing and fixed by the seed (`warp_key`).
+Neutral values (scales 1, tilt 0, lift 0, warp 0) leave every route as is.
+
+A style never singles out one part (an ear, an eye): what makes one picture's ear longer
+belongs in that scene's landmarks.
 """
 
 import dataclasses
 import math
+import random
 from collections.abc import Callable, Sequence
 
-from .base_types import Landmark, Point
+from .base_types import Point
 from .scene_types import Route
 from .style_types import Proportions
 
-LEAN_PER_ASYMMETRY = 0.18
+WARP_WAVES = 3  # sine waves summed per axis: enough to hide the regularity of one wave
+WARP_FREQUENCY = (0.6, 1.7)  # each wave's frequency, x 2 pi / warp_size
 
 Transform = Callable[[Point], Point]
 
 
-def transform_routes(routes: Sequence[Route], props: Proportions) -> tuple[Route, ...]:
-    """The routes with the style's proportions applied per part (see module docstring)."""
+def transform_routes(routes: Sequence[Route], props: Proportions, warp_key: str = "") -> tuple[Route, ...]:
+    """The routes with the style's proportions applied (see module docstring).
+
+    `warp_key` seeds the warp's shape; the same key gives the same warp, so every caller
+    that passes a drawing's key sees the drawing bent the same way."""
     head_center = center_of([r for r in routes if r.part == "head"] or [r for r in routes if r.part == "eye"])
     body_anchor = top_center_of([r for r in routes if r.part == "body"])
     head = head_transform(head_center, props) if head_center and not neutral_head(props) else identity
@@ -47,12 +55,42 @@ def transform_routes(routes: Sequence[Route], props: Proportions) -> tuple[Route
             moved = route
         if route.part == "limb" and props.limb_length != 1.0:
             moved = stretch_down(moved, 0.0, props.limb_length)
-        if route.side == "right" and route.part == "eye" and props.eye_size_ratio != 1.0:
-            moved = scale_about_center(moved, props.eye_size_ratio)
-        elif route.side == "right" and route.part not in (None, "eye") and props.asymmetry != 0.0:
-            moved = stretch_down(moved, LEAN_PER_ASYMMETRY * props.asymmetry, 1 + props.asymmetry)
         result.append(moved)
-    return tuple(result)
+    if props.warp == 0.0:
+        return tuple(result)
+    bend = warp_transform(props, random.Random(warp_key))
+    return tuple(map_route(route, bend) for route in result)
+
+
+def warp_transform(props: Proportions, rng: random.Random) -> Transform:
+    """A smooth displacement of the plane: a few sine waves per axis with random direction,
+    frequency and phase. A point moves at most `warp` px; points close together move
+    together, so forms change size and lean without tearing."""
+    waves_x = [random_wave(props.warp_size, rng) for _ in range(WARP_WAVES)]
+    waves_y = [random_wave(props.warp_size, rng) for _ in range(WARP_WAVES)]
+
+    def move(point: Point) -> Point:
+        return (
+            point[0] + props.warp * wave_sum(waves_x, point),
+            point[1] + props.warp * wave_sum(waves_y, point),
+        )
+
+    return move
+
+
+def random_wave(size: float, rng: random.Random) -> tuple[float, float, float]:
+    """(x frequency, y frequency, phase) of one wave whose bulges are about `size` px across."""
+    frequency = rng.uniform(*WARP_FREQUENCY) * 2 * math.pi / size
+    direction = rng.uniform(0, 2 * math.pi)
+    return (frequency * math.cos(direction), frequency * math.sin(direction), rng.uniform(0, 2 * math.pi))
+
+
+def wave_sum(waves: Sequence[tuple[float, float, float]], point: Point) -> float:
+    """The mean of the waves at `point`, in -1..1."""
+    total = 0.0
+    for fx, fy, phase in waves:
+        total += math.sin(fx * point[0] + fy * point[1] + phase)
+    return total / len(waves)
 
 
 def neutral_head(props: Proportions) -> bool:
@@ -102,21 +140,12 @@ def stretch_down(route: Route, lean: float, factor: float) -> Route:
     return map_route(route, move)
 
 
-def scale_about_center(route: Route, factor: float) -> Route:
-    """Scale a route about its own bounding-box center."""
-    center = center_of([route])
-    if center is None:
-        return route
-    cx, cy = center
-    return map_route(route, lambda p: (cx + (p[0] - cx) * factor, cy + (p[1] - cy) * factor))
-
-
 def map_route(route: Route, move: Transform) -> Route:
     """The route with `move` applied to every landmark (detail kept)."""
     points = []
     for mark in route.points:
         x, y = move((mark.x, mark.y))
-        points.append(Landmark(x, y, mark.detail))
+        points.append(dataclasses.replace(mark, x=x, y=y))
     return dataclasses.replace(route, points=tuple(points))
 
 

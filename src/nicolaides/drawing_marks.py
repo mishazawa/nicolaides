@@ -26,10 +26,10 @@ from dataclasses import dataclass
 from .base_types import InkPath, Landmark, Point
 from .fills import scribble_between, shine_strokes, whiteout
 from .hand import hand_path
+from .outline_cover import cover_outlines
 from .region_fills import Dots, Hatch, hatching_between, outline_halves, screentone_between
-from .proportions import transform_routes
 from .scene_types import Drawing, Fill, Route, Shadow, Subject, ToneZone
-from .style_types import Fills, Line, Style
+from .style_types import Fills, Line, Style, white_color
 
 HAIRPIN = math.radians(125)  # free mode: the pen lifts where a route turns back more than this
 SAME_POINT = 1.0  # px: a route that starts this close to the previous end continues it
@@ -84,11 +84,49 @@ def joined(pieces: Sequence[Sequence[Point]]) -> list[Point]:
     return path
 
 
-def drawing_cover(paths: Sequence[Sequence[Point]], style: Style, rng: random.Random) -> list[InkPath]:
-    """White-out over the silhouette of the drawn routes."""
+def joined_details(pieces: Sequence[Sequence[Point]], details: Sequence[Sequence[float]]) -> list[float]:
+    """The details of the points that `joined` keeps."""
+    result: list[float] = []
+    last: Point | None = None
+    for piece, piece_details in zip(pieces, details):
+        skip = 1 if last is not None and piece and piece[0] == last else 0
+        result += piece_details[skip:]
+        last = piece[-1] if piece else last
+    return result
+
+
+def drawing_cover(
+    drawing: Drawing,
+    paths: Sequence[Sequence[Point]],
+    edges: Mapping[str, Sequence[Point]],
+    style: Style,
+    rng: random.Random,
+) -> list[InkPath]:
+    """White-out over the drawing's silhouette.
+
+    With `cover`, exactly the inside of the routes it names (`edges` maps route ids to drawn
+    paths, zone routes included). Without it, a drawing that is one closed line hides exactly
+    what the line encloses, and any other drawing everything between its outermost lines
+    (`paths`, the inked routes), row by row.
+    """
     if style.occlusion.mode != "whiteout":
         return []
-    return whiteout(paths, style.occlusion, style.palette.white, style.line, rng, inset=WHITEOUT_INSET)
+    names = closed_outline(drawing) if drawing.cover is None else drawing.cover
+    if names is not None:
+        outlines = [edges[name] for name in names]
+        return cover_outlines(outlines, style.occlusion, white_color(style.palette), style.line, rng)
+    return whiteout(paths, style.occlusion, white_color(style.palette), style.line, rng, inset=WHITEOUT_INSET)
+
+
+def closed_outline(drawing: Drawing) -> tuple[str, ...] | None:
+    """The drawing's only inked route when it ends where it started, else None."""
+    inked = [route for route in drawing.routes if route.draw and route.ink == "black"]
+    if len(inked) != 1 or len(inked[0].points) < 4:
+        return None
+    first, last = inked[0].points[0], inked[0].points[-1]
+    if math.dist((first.x, first.y), (last.x, last.y)) >= SAME_POINT:
+        return None
+    return (inked[0].id,)
 
 
 def drawing_fills(
@@ -106,7 +144,7 @@ def solid_blacks(
     when `fills.solid_black = "none"`."""
     if style.fills.solid_black == "none":
         return []
-    ink, white = style.palette.ink, style.palette.white
+    ink, white = style.palette.ink, white_color(style.palette)
     result: list[InkPath] = []
     for fill in drawing.fills:
         if fill.kind != "scribble":
@@ -157,7 +195,7 @@ def band_edges(paths: Mapping[str, Sequence[Point]], fill: Fill) -> tuple[list[P
 
 def zone_paths(routes: Sequence[Route], line: Line, rng: random.Random) -> dict[str, list[Point]]:
     """Hand paths of the routes that are not inked (`draw = false`): closed, sighted, no
-    run-on past the end. They only bound fills."""
+    run-on past the end. They bound fills and may be named in `cover`."""
     return {route.id: zone_edge(route.points, line, rng) for route in routes if not route.draw}
 
 
@@ -212,14 +250,16 @@ class Feet:
     spread: float  # how wide its lowest landmarks are
 
 
-def follow_drawing(subject: Subject, subjects: Sequence[Subject], style: Style) -> Subject:
+def follow_drawing(subject: Subject, subjects: Sequence[Subject], shaped: Sequence[Subject]) -> Subject:
     """A shadow with `follows`, moved (and stretched sideways) with the feet of that drawing
-    from where the scene put them to where the style's proportions do. Others unchanged."""
+    from where the scene put them (`subjects`) to where the style's proportions do
+    (`shaped`, the same subjects with proportions applied). Others unchanged."""
     if not isinstance(subject, Shadow) or subject.follows is None:
         return subject
     drawing = next(s for s in subjects if isinstance(s, Drawing) and s.id == subject.follows)
+    moved_drawing = next(s for s in shaped if isinstance(s, Drawing) and s.id == subject.follows)
     before = feet([m for route in drawing.routes for m in route.points])
-    after = feet([m for route in transform_routes(drawing.routes, style.proportions) for m in route.points])
+    after = feet([m for route in moved_drawing.routes for m in route.points])
     stretch = after.spread / before.spread if before.spread > 0 else 1.0
     moved = []
     for mark in subject.points:

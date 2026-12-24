@@ -84,7 +84,7 @@ def letter_marks(
             rows = heart_rows(outline, lettering.width)
             for row in rows:
                 points = hand_path(landmarks_from_points(row, SIGHTED), line, rng, **HEART_HAND)
-                paths += ink_line(points, nib, pressure, color, rng, width=lettering.width, end_taper=LETTER_TAPER)
+                paths += ink_line(points, nib, pressure, color, rng, width=lettering.width, end_taper=LETTER_TAPER, solid=True)
             strokes += len(rows)
     return paths, strokes
 
@@ -205,11 +205,11 @@ def stroke_ink(
         reach = DOT_REACH * scale
         dab = landmarks_from_points([(x, y), (x + reach, y + reach)], SIGHTED)
         path = hand_path(dab, line, rng, **DOT_HAND)
-        return ink_line(path, nib, pressure, color, rng, width=lettering.width * DOT_WIDTH, end_taper=LETTER_TAPER)
+        return ink_line(path, nib, pressure, color, rng, width=lettering.width * DOT_WIDTH, end_taper=LETTER_TAPER, solid=True)
     marks = landmarks_from_points(points if len(points) > 1 else points * 2)
     tweaks = dict(LETTER_HAND, landmark_error=LETTER_HAND["landmark_error"] * scale)
     path = hand_path(marks, line, rng, **tweaks, blind=False)
-    return ink_line(path, nib, pressure, color, rng, width=lettering.width, end_taper=LETTER_TAPER)
+    return ink_line(path, nib, pressure, color, rng, width=lettering.width, end_taper=LETTER_TAPER, solid=True)
 
 
 def heart_rows(outline: Sequence[Point], ink_width: float) -> list[tuple[Point, Point]]:

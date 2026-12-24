@@ -15,8 +15,9 @@ class Route:
     id: str
     points: tuple[Landmark, ...]
     part: str | None = None  # head | body | limb | eye  (which proportion transform applies)
-    side: str | None = None  # left | right  (right gets 1 + asymmetry; right eye x eye_size_ratio)
     draw: bool = True  # False: not inked (a zone used only as a fill `area`)
+    ink: str = "black"  # black | white. White: drawn last, in palette.white, over the fills
+    width: float | None = None  # px; None = the style's nib.base_width
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class Drawing:
     id: str
     routes: tuple[Route, ...]
     fills: tuple[Fill, ...] = ()
+    cover: tuple[str, ...] | None = None  # routes whose inside is whited out; None = see drawing_cover
     kind: Literal["drawing"] = "drawing"
 
 
@@ -114,7 +116,60 @@ class ToneZone:
     kind: Literal["tone"] = "tone"
 
 
-Subject = Drawing | Frame | Bubble | Text | Shadow | ToneZone
+@dataclass(frozen=True)
+class Body:
+    """How thick a figure is, in heads (× `Figure.head_size`). The defaults are an adult."""
+
+    arm: float = 0.32  # across the upper arm at the shoulder
+    leg: float = 0.56  # across the thigh at the hip
+    neck: float = 0.45
+    chest: float = 0.9  # front to back; what shows of the torso in a side view
+    shoulders: float = 1.5  # joint to joint, seen from the front: narrower joints = a turned torso
+
+
+@dataclass(frozen=True)
+class Hand:
+    """One hand of a figure. `curl`: 0 = open, 0.5 = relaxed, 1 = a fist. `shows`: which
+    face is towards the viewer (palm | back), "none" to leave the hand out, None = from the
+    view."""
+
+    curl: float = 0.5
+    shows: str | None = None
+
+
+@dataclass(frozen=True)
+class Figure:
+    """A person given as a skeleton. It is not drawn as such: `figure.figure_drawing` turns
+    it into an ordinary `Drawing` once the style is known, and that drawing goes through
+    the same hand, proportions, white-out and one-line code as any other.
+
+    `joints` are named points (`L_` and `R_` are the figure's own left and right); the ones
+    left out are placed from the others (figure_skeleton.py). `depths` holds the depth of
+    the joints that were given one, in heads, bigger = farther: it decides which part
+    covers which. A named pose is turned into joints and depths when the scene is loaded
+    (figure_mannequin.py). `routes`, `fills` and `cover` are the scene's own additions in
+    the same coordinates (clothes, hair, props): they are drawn on top of the body, and a
+    route named in `cover` hides the body lines inside it.
+    """
+
+    id: str
+    joints: dict[str, Point]
+    head_px: float  # px per head (crown to chin): the unit of every body number
+    depths: dict[str, float] = field(default_factory=dict)
+    pose: str | None = None  # the named pose the joints came from; None = the scene's own joints
+    hand_detail: str = "auto"  # auto | mitten | lines | fingers
+    left_hand: Hand = Hand()
+    right_hand: Hand = Hand()
+    face: bool = True
+    hair: str = "scribble"  # none | scribble | hatching | screentone
+    body: Body = Body()
+    routes: tuple[Route, ...] = ()
+    fills: tuple[Fill, ...] = ()
+    cover: tuple[str, ...] = ()
+    kind: Literal["figure"] = "figure"
+
+
+Subject = Drawing | Frame | Bubble | Text | Shadow | ToneZone | Figure
 
 
 @dataclass(frozen=True)

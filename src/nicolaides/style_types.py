@@ -55,12 +55,23 @@ class Line:
 
 @dataclass(frozen=True)
 class Nib:
-    kind: str = choice("taper", "chisel", "round", "taper")
+    kind: str = choice("taper", "chisel", "dots", "round", "taper", "bristle")
     base_width: float = 3.4
+    fine_width: float = 1.0  # x base_width on detail >= 0.6 points (eyes, mouth)
     angle: float = 38.0  # chisel only: degrees; thick across it, thin along it
     min_ratio: float = 0.22  # chisel only: thinnest part relative to base
     max_ratio: float = 1.55  # chisel only: thickest part relative to base
     end_taper: tuple[float, float] = (0.18, 0.30)  # fraction of the line to thin in / out
+    dot_gap: tuple[float, float] = (0.8, 4.5)  # dots only: px between touches when slow / at full speed
+    dot_speedup: float = 26.0  # dots only: px from a stop (end, corner) until the hand is at full speed
+    dot_hesitation: float = 120.0  # dots only: a random slow-down about every this many px; 0 = none
+    bristles: int = 9  # bristle only: thin lines side by side in a line of base_width (fewer in a thinner line)
+    bristle_spread: float = 0.3  # bristle only: at full pressure the bristles fan out this much wider than the line
+    bristle_dryness: float = 0.4  # bristle only: 0 = no bristle ever breaks off, 1 = more gaps than ink
+    bristle_variation: float = 0.35  # bristle only: how unequal the bristles are in width and in how soon they dry
+    # bristle only: px of line one dip of ink lasts before bristles run out; 0 = never. A stroke is one
+    # dip, so keep it 0 in the one-line modes, where a whole subject or picture is one stroke
+    bristle_load: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -94,8 +105,8 @@ class Proportions:
     head_lift: float = 0.0  # px the head floats up from the body
     body_scale: tuple[float, float] = (1.0, 1.0)  # x, y
     limb_length: float = 1.0
-    asymmetry: float = 0.0  # side = "right" routes get 1 + asymmetry
-    eye_size_ratio: float = 1.0  # side = "right" eye scaled about its own center
+    warp: float = 0.0  # px: how far a smooth bend of the whole drawing moves its landmarks
+    warp_size: float = 300.0  # px across one bulge of the bend (smaller = more local)
 
 
 @dataclass(frozen=True)
@@ -114,6 +125,15 @@ class Fills:
     screentone_gap: float = 6.0  # px between dots
     screentone_dot: float = 3.2  # px across a dot
     screentone_angle: float = 45.0  # grid rotation, degrees
+
+
+@dataclass(frozen=True)
+class Weights:
+    """[weights]: ink width of the engine's own outlines, x nib.base_width."""
+
+    frame: float | None = None  # None = 0.9 for a frame drawn in one lap, 1.05 for four sides
+    bubble: float = 0.85
+    tone_outline: float = 0.5  # the cut edge of a tone zone, when it is inked
 
 
 @dataclass(frozen=True)
@@ -136,7 +156,12 @@ class Background:
 class Palette:
     paper: str = "#fbfaf6"
     ink: str = "#141414"
-    white: str = "#fbfaf6"  # colour of white-out and shine strokes
+    white: str | None = None  # colour of white-out, shine and white routes; None = the paper
+
+
+def white_color(palette: Palette) -> str:
+    """The colour of white-out, shine strokes and white routes: `palette.white`, else the paper."""
+    return palette.paper if palette.white is None else palette.white
 
 
 @dataclass(frozen=True)
@@ -164,6 +189,7 @@ class Style:
     lettering: Lettering = field(default_factory=Lettering)
     proportions: Proportions = field(default_factory=Proportions)
     fills: Fills = field(default_factory=Fills)
+    weights: Weights = field(default_factory=Weights)
     occlusion: Occlusion = field(default_factory=Occlusion)
     background: Background = field(default_factory=Background)
     palette: Palette = field(default_factory=Palette)

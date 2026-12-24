@@ -39,7 +39,7 @@ def test_doc_example_parses():
     assert isinstance(bubble, Bubble) and bubble.text == "Still\nhere..." and bubble.tail == (454, 274)
     assert isinstance(cat, Drawing)
     assert [r.id for r in cat.routes] == ["head", "ear", "eye", "back", "belly"]
-    assert cat.routes[1].side == "right" and cat.routes[2].part == "eye"
+    assert cat.routes[1].part == "head" and cat.routes[2].part == "eye"
     assert cat.fills[0].between == ("back", "belly")
     assert isinstance(ground, Shadow) and ground.width == 18
     assert isinstance(caption, Text) and caption.align == "center" and caption.size is None
@@ -50,7 +50,7 @@ def test_minimal_scene_defaults():
     assert scene.style is None and scene.seed == 0 and scene.canvas is None
     route = scene.subjects[0].routes[0]
     assert route.points == (Landmark(0, 0, 0.3), Landmark(10, 10, 0.8))
-    assert route.part is None and route.side is None
+    assert route.part is None and route.ink == "black" and route.width is None
 
 
 def test_load_scene_from_file(tmp_path):

@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: dotted contour (bare outline, a pen that leaves dots)
+# Dots crowd where the hand is slow and spread out where it is fast.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "dotted-contour"
+name = "Dotted contour: a broken line of dots, bare paper"
+version = 1
+
+[prompt]
+description = """
+Bare contour on white paper, drawn with a thin pen that leaves dots instead of a solid line.
+Long edges (back, trousers, coat) are sparse dots; faces, hands, feet and folds are small, tight and dark.
+Contours stop before they close. No blacks, no shading, no background, a lot of empty paper.
+"""
+do = [
+  "only outer contours and a few folds; leave the inside of a body empty",
+  "spend the detail on the face, hands, feet and the hem; let long edges run in one go",
+  "leave edges out: a shoulder or a trouser leg may simply stop",
+  "small nervous kinks where the pen changes direction",
+]
+dont = ["no blacks, hatching, or screentone", "no frame, no background", "no lines of anything hidden behind something"]
+
+[line]
+step = 1.5
+steer = 0.5
+curvature_noise = 0.08
+landmark_error = 1.7
+overshoot = [0, 3]
+max_turn = 0.9
+
+[line.blind]
+drift = 0.5
+memory = 0.7
+detail_factor = 0.3
+detail_step_factor = 0.5
+
+[nib]
+kind = "dots"             # separate touches: close where the hand is slow, spread where it is fast
+base_width = 1.9
+dot_gap = [1.0, 7.0]      # px between touches: at a stop, at full speed
+dot_speedup = 45          # px from an end or a corner until the hand is at full speed
+dot_hesitation = 150      # px between random slow-downs
+end_taper = [0.0, 0.0]
+
+[pressure]
+range = [0.6, 1.3]
+change_chance = 0.05
+smoothing = 0.12
+
+[continuity]
+mode = "free"
+
+[lettering]
+width = 1.5
+
+[fills]
+shadow = "zigzag"          # only when a scene asks for one
+solid_black = "none"
+hatching = "none"
+screentone = "none"
+
+[occlusion]
+mode = "none"
+
+[background]
+kind = "none"
+
+[palette]
+paper = "#ffffff"
+ink = "#111111"
+
+[texture]
+ink_edge_roughness = 0.8
+ink_breakup = 0.0
+paper_grain = 0.0
+
+[output]
+size = [640, 1290]
+scale = 2

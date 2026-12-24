@@ -67,8 +67,6 @@ head_tilt = 0
 head_lift = 0
 body_scale = [1.0, 1.0]
 limb_length = 1.0
-asymmetry = 0.3
-eye_size_ratio = 1.6
 
 [fills]
 shadow = "scribble"

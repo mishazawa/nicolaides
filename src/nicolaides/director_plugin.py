@@ -119,7 +119,10 @@ def note(result: RenderResult) -> str:
     """One line for the director: style, seed, size and the subjects drawn."""
     width, height = result.size
     drawn = ", ".join(f"{s.id} ({s.kind})" for s in result.subjects)
-    return f"style {result.style_id}, seed {result.seed}, {width}x{height}; drew {drawn}"
+    text = f"style {result.style_id}, seed {result.seed}, {width}x{height}; drew {drawn}"
+    if result.warnings:
+        text += "; warnings: " + " | ".join(result.warnings)
+    return text
 
 
 def as_object(value: Any, name: str) -> dict[str, Any]:

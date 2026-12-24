@@ -1,0 +1,21 @@
+{
+  "name": "nicolaides",
+  "version": "0.3.0",
+  "description": "Draw with the Nicolaïdes engine: its MCP server (render_scene returns the picture) and a skill that makes Claude compose a scene and fix it by looking, instead of writing its own drawing code",
+  "author": {
+    "name": "mishazawa"
+  },
+  "homepage": "https://github.com/mishazawa/nicolaides",
+  "license": "MIT",
+  "mcpServers": {
+    "nicolaides": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "nicolaides-mcp"
+      ]
+    }
+  }
+}

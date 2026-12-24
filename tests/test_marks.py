@@ -4,6 +4,7 @@ One scenario (`all_marks`) exercises every module; the parametrized test changes
 key at a time and checks the output changes, so every key the marks read is live.
 """
 
+import dataclasses
 import math
 import random
 
@@ -16,6 +17,7 @@ from nicolaides.hand import SIGHTED, hand_path
 from nicolaides.ink import CHUNK, CHUNK_OVERLAP, ink_line
 from nicolaides.lettering import letter_marks, letter_route, text_in_box
 from nicolaides.proportions import transform_routes
+from nicolaides.style_types import white_color
 from nicolaides.scene_types import Route
 from nicolaides.style import apply_overrides, load_style
 from nicolaides.types import Proportions, Style
@@ -32,8 +34,8 @@ FACE = marks([(300, 300), (310, 290), (322, 300), (310, 312)], 0.7)
 
 ROUTES = (
     Route("skull", tuple(marks([(250, 250), (300, 200), (360, 210), (400, 260), (380, 320), (300, 330)])), part="head"),
-    Route("ear", tuple(marks([(380, 230), (420, 260), (430, 330), (400, 340)])), part="head", side="right"),
-    Route("eye", tuple(marks([(340, 260), (350, 250), (360, 262), (348, 270)], 0.8)), part="eye", side="right"),
+    Route("ear", tuple(marks([(380, 230), (420, 260), (430, 330), (400, 340)])), part="head"),
+    Route("eye", tuple(marks([(340, 260), (350, 250), (360, 262), (348, 270)], 0.8)), part="eye"),
     Route("back", tuple(marks([(300, 330), (280, 420), (300, 500), (400, 500), (410, 420), (380, 330)])), part="body"),
     Route("leg", tuple(marks([(320, 500), (322, 560), (330, 600)])), part="limb"),
     Route("tail", tuple(marks([(400, 450), (450, 430), (470, 400)]))),
@@ -45,6 +47,7 @@ BASE_OVERRIDES = {
     "fills.solid_black": "scribble",
     "fills.shine_strokes": 3,
     "occlusion.mode": "whiteout",
+    "proportions.warp": 8.0,
 }
 
 
@@ -56,7 +59,7 @@ def all_marks(style: Style, seed: int = 3) -> list[InkPath]:
     """Every kind of mark the core makes, drawn with one style."""
     rng = random.Random(seed)
     ink = (style.nib, style.pressure, style.palette.ink)
-    routes = transform_routes(ROUTES, style.proportions)
+    routes = transform_routes(ROUTES, style.proportions, "3:dog:warp")
     route_marks = [mark for route in routes for mark in route.points]
     paths: list[InkPath] = []
     paths += background_marks((0, 0, 160, 120), style.background, *ink, style.line, rng)
@@ -65,8 +68,8 @@ def all_marks(style: Style, seed: int = 3) -> list[InkPath]:
     edge_a = edge_path(marks([(100, 400), (110, 480), (100, 560)]), style.line, rng)
     edge_b = edge_path(marks([(130, 400), (140, 480), (135, 560)]), style.line, rng)
     paths += scribble_between(edge_a, edge_b, style.fills, *ink, style.line, rng)
-    paths += shine_strokes(edge_a, edge_b, style.fills, style.nib, style.pressure, style.palette.white, style.line, rng)
-    paths += whiteout([edge_a, edge_b], style.occlusion, style.palette.white, style.line, rng)
+    paths += shine_strokes(edge_a, edge_b, style.fills, style.nib, style.pressure, white_color(style.palette), style.line, rng)
+    paths += whiteout([edge_a, edge_b], style.occlusion, white_color(style.palette), style.line, rng)
     paths += shadow_marks(marks([(200, 650), (420, 652)]), 14, style.fills, *ink, style.line, rng)
     letters, _ = letter_marks("Hi!", (300, 800), style.lettering, *ink, style.line, rng)
     paths += letters
@@ -148,21 +151,28 @@ def test_neutral_proportions_are_identity():
 
 
 def test_proportions_move_only_parts():
-    moved = {r.id: r for r in transform_routes(ROUTES, load_style("blind-contour").proportions)}
+    props = dataclasses.replace(load_style("blind-contour").proportions, warp=0.0)
+    moved = {r.id: r for r in transform_routes(ROUTES, props)}
     assert moved["tail"] == ROUTES[-1]
     assert moved["skull"] != ROUTES[0]
-    ear_height = max(m.y for m in moved["ear"].points) - min(m.y for m in moved["ear"].points)
-    assert ear_height > 100 * 1.24  # head scale × (1 + asymmetry) on the right ear
+
+def test_warp_bends_every_route_without_tearing():
+    props = Proportions(warp=30.0, warp_size=200.0)
+    moved = transform_routes(ROUTES, props, "7:dog:warp")
+    assert all(a != b for a, b in zip(moved, ROUTES))  # routes without a part bend too
+    for before, after in zip(ROUTES, moved):
+        for a, b in zip(before.points, after.points):
+            assert math.dist((a.x, a.y), (b.x, b.y)) <= 30.0 * math.sqrt(2) + 1e-9
+    # the same point of the plane moves the same way in every route: joins stay joined
+    shared = Route("copy", ROUTES[0].points[:2])
+    (twin,) = transform_routes([shared], props, "7:dog:warp")
+    assert twin.points == moved[0].points[:2]
 
 
-def test_right_eye_scales_about_its_own_center():
-    props = Proportions(eye_size_ratio=2.0)
-    eye = {r.id: r for r in transform_routes(ROUTES, props)}["eye"]
-    before = ROUTES[2].points
-    width = lambda pts: max(m.x for m in pts) - min(m.x for m in pts)
-    assert width(eye.points) == pytest.approx(2 * width(before))
-    center = lambda pts: (max(m.x for m in pts) + min(m.x for m in pts)) / 2
-    assert center(eye.points) == pytest.approx(center(before))
+def test_warp_depends_on_its_key_only():
+    props = Proportions(warp=30.0)
+    assert transform_routes(ROUTES, props, "7:dog:warp") == transform_routes(ROUTES, props, "7:dog:warp")
+    assert transform_routes(ROUTES, props, "7:dog:warp") != transform_routes(ROUTES, props, "8:dog:warp")
 
 
 # ---------------------------------------------------------------- lettering
@@ -255,8 +265,8 @@ PERTURBATIONS = {
     "proportions.head_lift": 0,
     "proportions.body_scale": [1.0, 1.0],
     "proportions.limb_length": 1.3,
-    "proportions.asymmetry": 0.0,
-    "proportions.eye_size_ratio": 1.0,
+    "proportions.warp": 12.0,
+    "proportions.warp_size": 150.0,
     "fills.shadow": "scribble",
     "fills.solid_black": "none",
     "fills.scribble_spacing": 4.0,

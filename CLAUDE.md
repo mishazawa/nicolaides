@@ -8,17 +8,20 @@ Nicolaïdes is a headless drawing engine for AI agents: scene TOML + style TOML 
 Every mark is made by a simulated hand moving a pen through rough landmarks. See `README.md`
 for the idea and the style format.
 
-**Status:** the engine works end to end: `examples/dog.toml` renders in both built-in styles
-(`docs/examples/*.png`). Built-in styles live in `src/nicolaides/styles/*.toml` (the knob spec;
-the schema is the dataclasses in `src/nicolaides/style_types.py`), the scene format is in
-`src/nicolaides/docs/scene-format.md`, `docs/dog-one-line.png` is the prototype's reference
-picture and `prototypes/` holds throwaway experiments.
+**Where things are:** built-in styles in `src/nicolaides/styles/*.toml` (the knob spec; the
+schema is the dataclasses in `src/nicolaides/style_types.py`); the scene format in
+`src/nicolaides/docs/scene-format.md`, the single reference for it (the CLI, the MCP server
+and both plugins' instructions point there, so a format change is documented there only);
+`docs/dog-one-line.png` is the prototype's reference picture; `prototypes/` holds throwaway
+experiments.
 
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
-line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
-chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
-one entry point the CLI, MCP server and director plugin call.
+line work, lettering; the `one_line` mode) → `svg_document.py` → `png.py`. `compose.py`
+uses `figure.py` (a skeleton → a drawing's routes), `hand.py` (the hand), `ink.py` (width,
+chunked polygons), `pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line),
+`proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes), `smooth_curve.py`,
+`outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py`.
+`render.py` is the one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
 
@@ -31,6 +34,7 @@ uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
 uv run nicolaides check src/nicolaides/styles/blind-contour.toml
+uv run nicolaides joints photo.jpg        # optional (uv sync --extra photo): a person's joints as a figure subject
 uv run nicolaides-mcp                     # MCP server on stdio (tools: list_styles, get_style,
                                           #   scene_format, render_scene)
 echo '{"inputs": {"scene": "/abs/scene.toml"}, "config": {}, "out_dir": "/tmp/o"}' \
@@ -81,6 +85,19 @@ Goal: a human opens any file and edits it without learning a framework.
   exactly those in `src/nicolaides/styles/*.toml` (schema: `style_types.py`), and every key must actually affect the render. If you
   change what a key means, update README.
 - **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
+- **Warnings** (`lint.py`): what is valid but will not draw well in a style (a form under
+  the style's smallest shape, a long travel in a one-line style, landmarks off the canvas).
+  `check --style`, the render summary and the MCP report all print them; `nicolaides style`
+  prints the limits. They never stop a render.
+- **No style key for one example's feature.** A key must be a mechanism that makes sense
+  for any drawing. What makes one picture's ear longer goes into that scene's landmarks
+  (the old `side = "right"` + `proportions.asymmetry` was removed for this reason).
+- **The hand slows down on short hops** (`hand.short_hop_factor`): next to a landmark closer
+  than a few turning radii it shortens its stride, turns tighter and misses less, so a small
+  form is drawn as a form instead of a loop.
+- **`palette.white`** defaults to the paper colour (`style_types.white_color`).
+- **The ink filter is left off** when `texture.ink_edge_roughness` and `ink_breakup` are
+  both 0 (it costs by canvas area even at zero strength; pixels differ only by rounding).
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
 - **SVG output** carries `data-subject`, `data-kind` and `data-lines` per subject (tests use
   these to check one-line-per-subject), after a `background` group (the id is reserved).
@@ -103,12 +120,55 @@ Goal: a human opens any file and edits it without learning a framework.
   along it (closed, firmly steered, no blind drift) so the zone's edge wobbles. The `tone`
   subject is such a zone on its own (`points`, `pattern`, the fill keys, `outline`), drawn
   right after the frame in styles with `subjects_order`; `data-lines` 0 unless `outline`.
+- **A figure becomes an ordinary drawing** (`figure.with_figures`, called first in
+  `compose_scene` and in `lint.scene_warnings`): after that it goes through the same hand,
+  proportions, white-out and one-line code, and counts as kind `drawing` for
+  `subjects_order` and `data-kind`. One concept per file: `figure_skeleton.py` (joint names,
+  bone lengths in heads, missing joints, the view, bone warnings), `figure_mannequin.py`
+  (named poses, a 3D mannequin seen by a camera), `figure_forms.py` (a form = a closed
+  outline + its lines; tubes), `figure_limbs.py`, `figure_torso.py`, `figure_hands.py`,
+  `figure_head.py`, `hidden_lines.py`, `plane.py`.
+  - The view is read from the joints (`seen_from`), there is no `facing` key.
+  - Forms are ordered far to near: by joint depths when any is given (named poses give
+    all), else by the view (`view_order`). The part of a line inside a nearer form's
+    outline is cut out of the landmarks before the hand draws (`hidden_lines.py`), so
+    nothing shows through in styles without white-out too. With `occlusion.mode =
+    "whiteout"` each form's outline is also a `draw = false` route in `cover`.
+  - Hands: `mitten`, `lines` or `fingers` (always four fingers and a thumb); `auto` takes
+    the finest the style can draw (`pen_limits.narrowest_turn` against the palm).
+  - Body numbers are constants in those modules, not style keys. A figure's lint is its
+    bones and its size; small-shape warnings are only for the scene's own routes.
+- **`nicolaides joints photo.jpg`** (`photo_joints.py`): MediaPipe pose landmarks → a
+  `figure` subject as TOML text. `mediapipe` is the optional `photo` extra and only that
+  module imports it (inside the function); the pose model file is downloaded by the user.
+  Joints under `--min-confidence` are written as comments. A first guess to look at.
+- **What a drawing whites out:** by default each row from the leftmost to the rightmost inked
+  point (closes forms made of open lines). A drawing with one closed inked route, or with
+  `cover = [routes]` (`draw = false` ones allowed), whites out exactly the inside of those
+  outlines (`outline_cover.py`); `cover = []` nothing.
+- **`smooth = true` on a route** (`smooth_curve.py`): passing landmarks on a Catmull-Rom curve,
+  added at load time; turns > 75° stay corners. A passing landmark gets no miss or drift of its
+  own, so smoothing changes the shape and not the wobble.
+- **`nib.fine_width`:** width × this where the hand heads for a landmark with detail >= 0.6.
+  Lettering keeps its own width.
 - **`occlusion.skip_hidden_lines = false`:** all white-outs go right after the background, so
   subjects hide the background but overlapping subjects show through each other.
 - **`continuity.mode = "free"`:** each route is a stroke and the pen also lifts at hairpin
   turns (> 125°), so one-line scenes (legs drawn down and up) also work for brush styles.
 - **Every enum value in the style spec is implemented in v1**, through the hand (rule 1):
   - `nib.kind = "round"`: width = `base_width` × pressure, no angle term.
+  - `nib.kind = "dots"` (`pen_dots.py`): the pen touches the paper at an even rhythm while the hand
+    changes speed, so touches crowd at ends, corners and random hesitations and spread out between
+    them. Each touch is a short piece of the hand's path. White-out always uses a solid nib.
+  - `nib.kind = "bristle"` (`pen_bristles.py`): a stroke is `nib.bristles` thin lines side by side
+    (fewer in a thinner line), each an offset of the hand's path with its own wander, weight and
+    ragged start and end. A bristle breaks off and comes back (`bristle_dryness`; more where
+    pressure is low and away from ends and corners, where the hand is fast) and runs out past
+    `bristle_load` px. `pen_bristles.py` returns (points, half widths) per unbroken run and
+    `ink.py` chunks each as usual. Letters (`ink_line(..., solid=True)`, steady pieces of the one
+    line) and lines thinner than a hair per bristle (`fine_width`) stay solid. `data-lines`
+    counts strokes, not bristles. The keys of the `dots` and `bristle` nibs are tested in
+    `tests/test_pen_dots.py` / `tests/test_pen_bristles.py`, not in `PERTURBATIONS`.
   - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
     tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
   - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and
@@ -121,30 +181,20 @@ Goal: a human opens any file and edits it without learning a framework.
   kind. Missing key → plain file order. A scene can change it via `[overrides]`. Draw order is
   also overlap order (later is on top).
 
-### Scene format (full reference for agents: `src/nicolaides/docs/scene-format.md`)
+### Scene format
 
-- Header: `style`, `seed`, `[canvas]`, `[overrides]` with dotted keys (`"line.blind.drift" = 2.0`).
-  `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
-  (which is only the default); `output.scale` still comes from the style. Background is set by
-  the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
-- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow | tone`.
-- `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
-  `side`; helpers `spiral`, `zigzag`.
-  `fills = [{kind = "scribble" | "hatching" | "screentone", between = [route_a, route_b], ...}]`:
-  scribble is a solid black (skipped when `fills.solid_black = "none"`); hatching takes
-  `angle`, `gap`, `cross`; screentone `angle`, `gap`, `dot`, `fade` (skipped when
-  `fills.hatching` / `fills.screentone` is `"none"`).
-- `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
-- `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
-  `body` from its top center, `limb` stretched in y by `limb_length`, and `side = "right"` gets
-  `1 + asymmetry`. `eye` moves with the head; the `side = "right"` eye is also scaled about its
-  own center by `eye_size_ratio`.
-- `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
-  pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
-  `follows = "<drawing id>"` moves and stretches it with that drawing's feet as the style's
-  proportions move them (a smaller body lifts the feet), so one scene works in every style.
-- Lettering: single-stroke font for A–Z, 0–9, `. , ! ? ' - :`, ♥. Lowercase renders as
-  uppercase; unknown glyphs are a clear error. Cyrillic is planned next.
+The keys are in `src/nicolaides/docs/scene-format.md`; `tests/test_scene.py` parses its
+example. What that file does not say, because it is about the code:
+
+- Parse time (`scene.py`, `scene_subjects.py`): `smooth` adds passing landmarks; `offset` /
+  `scale` are applied by `placement.py`; a removed key (`side`) gets its own error.
+- `compose_scene` first turns figures into drawings, then applies `[proportions]` once
+  (`with_proportions`: per `part` as in `oneline2.py`, then `warp` with RNG key
+  `"{seed}:{id}:warp"`), then moves each `shadow` with the feet of the drawing it `follows`.
+  Nothing downstream transforms routes again.
+- A route with `ink = "white"` is its own stroke on top of the drawing's fills and lines,
+  never in a one line, not counted in `data-lines`.
+- `[canvas].size` wins over the style's `output.size`; `output.scale` comes from the style.
 
 ## reminiscor-director plugin
 
@@ -169,6 +219,25 @@ What the engine must provide for it:
   - PNG backend: `config.chrome_bin` counts as `CHROME_BIN` when set.
 - Keep `plugin.toml` `[[commands]]`/`[[config]]` and `INSTRUCTIONS.md` in step with the CLI
   and scene format when they change.
+
+## Claude Code plugin: the drawing skill
+
+The repo root is also a Claude Code plugin (`.claude-plugin/plugin.json`, `marketplace.json`)
+that starts `nicolaides-mcp` (`mcpServers` in `plugin.json`, not a root `.mcp.json`, which
+this repo's own sessions would load too) and has one skill, `skills/nicolaides/`: `SKILL.md` (how to draw with the engine: run it, the
+look-and-fix loop, per-style limits), `figures.md` (people: the `figure` subject),
+`by-hand.md` (people in raw routes, animals, objects) and the worked examples `figure.toml`, `person.toml`,
+`seated.toml` (each must render in every built-in style). `.claude/skills/nicolaides`
+is a link to it, so sessions in this repo have the skill too.
+
+- To draw a picture in this repo, follow that skill. Never write separate drawing code.
+- Keep it in step with the engine: a new style goes into the skill's styles table (numbers
+  from the `Limits:` line of `nicolaides style <id>`), a new CLI command into its commands
+  table. A rule lives in one file: `SKILL.md` for composing and checking, `scene-format.md`
+  for keys. `INSTRUCTIONS.md` and the MCP server's `INSTRUCTIONS` hold only what is theirs
+  and point at those two.
+- Bump `version` in `.claude-plugin/plugin.json` when the skill changes: installed copies
+  update only then.
 
 ## Porting from prototypes
 

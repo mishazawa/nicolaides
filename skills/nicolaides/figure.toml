@@ -1,0 +1,52 @@
+# Two people as skeletons: the worked example for kind = "figure" (figures.md).
+#   nicolaides render figure.toml --style book-ink -o figure.png
+# The engine builds each body from the joints: two arms, two legs, hands with four fingers
+# and a thumb, and it leaves out the lines a nearer part hides.
+# One head is 90 px here. Ground line y 745.
+
+seed = 5
+
+[canvas]
+size = [900, 820]
+
+[overrides]
+"background.kind" = "none"
+
+# ── a woman standing, front view, waving: joints placed by hand ─────────────
+# Only what the pose needs is given. The left arm, both knees, the ankles and the feet
+# are placed by the engine (arm hanging, legs straight down from the hips).
+# Her own left is on the viewer's right.
+[[subjects]]
+id = "woman"
+kind = "figure"
+head_px = 90
+joints = {nose = [250, 112], L_ear = [280, 104], R_ear = [220, 104], L_sh = [318, 186], R_sh = [182, 186], L_hip = [288, 392], R_hip = [212, 392], R_el = [128, 262], R_wr = [112, 160], R_tip = [118, 92]}
+hands = {right = {curl = 0.0}}
+# Clothes and a hat are the scene's own routes, in the same coordinates. The hat is named
+# in `cover`, so the head and the hair behind it are not drawn through it.
+routes = [
+  {id = "hat", smooth = true, points = [[176, 78], [204, 70], [212, 30], [250, 18], [288, 30], [296, 70], [324, 78], [250, 92], [176, 78]]},
+  {id = "hat_band", points = [[206, 62], [250, 70], [294, 62]]},
+  {id = "collar", smooth = true, points = [[226, 172], [250, 190], [274, 172]]},
+  {id = "belt", points = [[190, 372], [250, 378], [310, 372]]},
+  {id = "hem_right", points = [[176, 470], [250, 476]]},
+  {id = "hem_left", points = [[250, 476], [324, 470]]},
+]
+cover = ["hat"]
+
+# ── a man walking: a named pose of the engine's mannequin ───────────────────
+# `at` is where the hips go. The pose gives every joint and its depth, so the far arm and
+# leg go behind the body by themselves.
+[[subjects]]
+id = "man"
+kind = "figure"
+head_px = 90
+pose = "walk"
+at = [640, 395]
+hair = "hatching"
+
+[[subjects]]
+id = "ground"
+kind = "shadow"
+points = [[150, 752], [800, 752]]
+width = 10
