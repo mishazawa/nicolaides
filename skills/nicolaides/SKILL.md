@@ -43,6 +43,7 @@ on the Canvas. Use the commands below for your own looks before that.
 | `nicolaides scene-format` | `scene_format` | the scene format reference |
 | `nicolaides check scene.toml` | (`render_scene` reports the same errors) | key and type errors, with the place and a suggestion |
 | `nicolaides render scene.toml --style <id> --seed 7 -o out.png` | `render_scene` | the PNG and the SVG next to it |
+| `nicolaides joints photo.jpg` | none | a `figure` subject with the joints of the person in a photo. Optional: it says how to install what it needs. A first guess, see [figures.md](figures.md) |
 
 ## The loop
 
@@ -52,8 +53,9 @@ on the Canvas. Use the commands below for your own looks before that.
    not show every key.
 3. **Plan before any coordinates.** What is in the picture and how big each thing is; then a
    canvas that fits them with about 10% margin, so no half of it stays empty. Check every
-   small thing against the style's limits (table). For a person or an animal, read
-   [figures.md](figures.md) first.
+   small thing against the style's limits (table). **A person is a `kind = "figure"`
+   subject** (joints or a named pose; the engine builds the body), not raw routes: read
+   [figures.md](figures.md) first. For an animal, the same file.
 4. **Write the scene** to a `.toml` file. Run `check --style <id>`, then `render`, and read
    the warnings both print. Keep each round's
    PNG (`r1.png`, `r2.png`) to compare.
@@ -139,7 +141,8 @@ A wobbly, crooked or loose line is the style and is fine. What is not fine is a 
 shows **something that does not exist**. Check structure, not neatness:
 
 - Does it read as the thing asked for, at a glance?
-- **Count.** Fingers on each hand (never more than five, a mitten counts as fine), arms,
+- **Count.** Also in a `figure`: the engine gets the structure right, a wrong joint still
+  gives a wrong pose. Fingers on each hand (never more than five, a mitten counts as fine), arms,
   legs, eyes, ears, an animal's legs and tail. Count them in the PNG, not in the scene: a
   knot, a loop or a travel line can read as an extra finger or limb.
 - Is every shape in the picture something you put there on purpose? Name each one. A shape
@@ -165,4 +168,6 @@ seed. Where an artifact comes from:
 | an extra finger, limb or stripe | a travel line (one-line styles), or a route that doubles back | reorder the routes; split the route in two |
 | a shape inside another shape | a hidden line was drawn, or nothing covers it | stop the line; white-out and `cover` |
 | the whole figure leans or swells | the style's `proportions.warp` (in `blind-contour`, on purpose) | `"proportions.warp" = 0` in `[overrides]`, or another style |
+| a `figure`'s limb bent the wrong way, or twice too long | a joint in the wrong place, or left and right swapped (`L_` is the person's own left) | move the joint; read the bone warnings |
+| a `figure`'s arm drawn through the body, or hidden behind it | the engine guessed the wrong order | give the arm's joints a depth: `[x, y, -1]` in front, `[x, y, 1]` behind |
 | a part floating away from the body | a `part` that the style moves apart from the rest | `part = "body"` for everything below the neck |

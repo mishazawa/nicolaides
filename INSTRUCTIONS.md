@@ -77,7 +77,12 @@ width = 18
 follows = "cat"   # stays under the feet when a style resizes the body
 ```
 
-- Subjects: `drawing` (routes the hand follows, in the order a hand would go), `frame`,
+- A person is `kind = "figure"`, not raw routes: `head_px` and either `joints = {L_sh, R_sh,
+  L_hip, R_hip, nose, ...}` (the person's own left and right; add the elbows, wrists, knees
+  and ankles the pose needs) or `pose = "stand" | "walk" | "sit" | "sit_crossed" | "lie"`
+  with `at = [x, y]`. The engine builds the body, the hands and what hides what; clothes go
+  into the figure's own `routes`. Example: `skills/nicolaides/figure.toml`.
+- Subjects: `drawing` (routes the hand follows, in the order a hand would go), `figure`, `frame`,
   `bubble` (`box`, `tail`, `text`), `text` (`text`, `at`, `size?`), `shadow` (`points`, `width`,
   `follows?`: the drawing it lies under), `tone` (a hand-outlined zone of screentone or hatching). The id `background` is reserved.
 - A complete example: `examples/dog.toml` in this plugin's folder.

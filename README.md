@@ -42,6 +42,7 @@ nicolaides styles                                   # list built-in styles
 nicolaides style brush-manga                        # a style's prompt text and its TOML
 nicolaides scene-format                             # the scene format reference
 nicolaides check my-scene.toml                      # validate a scene or a style file
+nicolaides joints photo.jpg                         # a person's joints from a photo, as a figure subject (optional)
 nicolaides render my-scene.toml --style brush-manga --seed 7 -o out.png
 nicolaides render my-scene.toml --set line.blind.drift=2.0 --set background.kind=none
 ```
@@ -49,6 +50,22 @@ nicolaides render my-scene.toml --set line.blind.drift=2.0 --set background.kind
 `render` writes `out.png` and, when the style's `output.formats` has `svg`, `out.svg` next
 to it. `--style` takes a built-in id or a path to a style `.toml`; without it the scene's
 `style` is used. `--set KEY=VALUE` overrides a style key (the value is a TOML literal).
+
+A person is a `figure` subject: joints (or a named pose) and a head size in, a body with two
+arms, two legs and five-fingered hands out, drawn by the same hand as everything else:
+
+```toml
+[[subjects]]
+id = "walker"
+kind = "figure"
+head_px = 90
+pose = "walk"        # or joints = {L_sh = [x, y], R_sh = ..., L_hip = ..., R_hip = ..., nose = ...}
+at = [400, 395]
+```
+
+`nicolaides joints photo.jpg` reads the joints from a photo with MediaPipe. It is optional:
+`pip install 'nicolaides[photo]'`, and download the pose model once (the command says
+how). The engine itself never needs it. The result is a first guess: render it and look.
 
 ### MCP server (Claude draws)
 
@@ -90,8 +107,8 @@ code of its own.
 
 On Claude Code before 2.1.275: `/plugin marketplace add mishazawa/nicolaides`, then
 `/plugin install nicolaides@nicolaides`. The skill is `skills/nicolaides/`: `SKILL.md` (the
-loop and the rules), `figures.md` (people and animals, joints first) and `person.toml` (a
-worked example).
+loop and the rules), `figures.md` (people and animals) and the worked examples `figure.toml`, `person.toml` and
+`seated.toml`.
 
 ## Style format
 

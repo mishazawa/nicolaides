@@ -41,7 +41,7 @@ from .figure_skeleton import (
     seen_from,
 )
 from .figure_torso import torso_form
-from .hidden_lines import visible_pieces
+from .hidden_lines import piece_length, visible_pieces
 from .pen_limits import narrowest_turn, smallest_shape
 from .plane import dot, length, mix, sub, unit
 from .scene_types import Drawing, Figure, Fill, Hand, Route, Scene, Subject
@@ -94,7 +94,7 @@ def figure_drawing(figure: Figure, style: Style) -> Drawing:
         nearer = [other.outline for other in forms[depth + 1:]] + own_covers
         for line in form.lines:
             joined = [other.outline for part in line.under for other in parts[part]]
-            routes[line.id] = line_routes(line, nearer + joined, SPECK * unit_px)
+            routes[line.id] = line_routes(line, nearer + joined, max(SPECK * unit_px, smallest_shape(style)))
 
     walk = [route for line_id in walk_order(parts) for route in oriented(line_id, routes[line_id])]
     fills = list(figure.fills)
@@ -224,13 +224,17 @@ def oriented(line_id: str, routes: Sequence[Route]) -> list[Route]:
     return [dataclasses.replace(route, points=tuple(reversed(route.points))) for route in reversed(routes)]
 
 
-def line_routes(line: FormLine, hiding: Sequence[Sequence[Point]], shortest: float) -> list[Route]:
-    """The visible pieces of a form's line as routes: `id`, then `id_2`, `id_3` ..."""
+def line_routes(line: FormLine, hiding: Sequence[Sequence[Point]], stub: float) -> list[Route]:
+    """The visible pieces of a form's line as routes: `id`, then `id_2`, `id_3` ...
+    What is left of a line that is mostly hidden, when shorter than `stub` px, is not drawn:
+    the hand would make a knot of it. A short line that is all there (an eye) stays."""
     marks: tuple[Landmark, ...] = tuple(Landmark(x, y, line.detail) for x, y in line.points)
     if line.smooth:
         marks = smooth_landmarks(marks)
     routes = []
-    for k, piece in enumerate(visible_pieces(marks, hiding, shortest)):
+    pieces = visible_pieces(marks, hiding, 0.0)
+    kept = [piece for piece in pieces if len(pieces) == 1 and len(piece) == len(marks) or piece_length(piece) >= stub]
+    for k, piece in enumerate(kept):
         route_id = line.id if k == 0 else f"{line.id}_{k + 1}"
         routes.append(Route(id=route_id, points=piece, part=line.part))
     return routes
