@@ -40,6 +40,7 @@ writes carefully: at most `SIGHTED_STEP` px per step and it may turn at least
 landmarks in one-line mode are marked sighted so text stays legible (hard rule 3).
 """
 
+import dataclasses
 import math
 import random
 from collections.abc import Sequence
@@ -103,16 +104,20 @@ def hand_segments(
     landmarks; it starts at the last point of segment k - 1, so the pieces join up. The
     run-on past the very end belongs to the last segment. Empty lists give empty segments.
     """
-    pieces, _ = hand_segments_with_arrivals(segments, line, rng, **tweaks)
+    pieces, _, _ = hand_pieces(segments, line, rng, **tweaks)
     return pieces
 
 
-def hand_segments_with_arrivals(
+def hand_pieces(
     segments: Sequence[Sequence[Landmark]], line: Line, rng: random.Random, **tweaks: object
-) -> tuple[list[list[Point]], list[int]]:
-    """`hand_segments`, plus for each piece the index of the point where the pen reached
-    the segment's first landmark: the points before it are the travel from the previous
-    segment (0 for the first segment and for empty ones)."""
+) -> tuple[list[list[Point]], list[int], list[list[float]]]:
+    """`hand_segments`, plus the arrivals and the details of each piece.
+
+    An arrival is the index of the point where the pen reached the segment's first
+    landmark: the points before it are the travel from the previous segment (0 for the first
+    segment and for empty ones). The details give, for every point of a piece, the detail of
+    the landmark the hand was heading for.
+    """
     landmarks = [mark for segment in segments for mark in segment]
     points, owners = hand_walk(landmarks, line, rng, **tweaks)  # type: ignore[arg-type]
     owner_segment = []
@@ -121,10 +126,12 @@ def hand_segments_with_arrivals(
         first_owner.append(len(owner_segment))
         owner_segment += [k] * len(segment)
     pieces: list[list[Point]] = [[] for _ in segments]
+    details: list[list[float]] = [[] for _ in segments]
     travel = [0] * len(segments)
     for point, owner in zip(points, owners):
         k = owner_segment[owner]
         pieces[k].append(point)
+        details[k].append(landmarks[owner].detail)
         if owner == first_owner[k]:
             travel[k] += 1
     last: Point | None = None
@@ -133,10 +140,11 @@ def hand_segments_with_arrivals(
         joined_on = bool(piece) and last is not None
         if joined_on:
             piece.insert(0, last)  # type: ignore[arg-type]
+            details[k].insert(0, details[k][0])
         if piece:
             last = piece[-1]
         arrivals.append(travel[k] if joined_on else 0)
-    return pieces, arrivals
+    return pieces, arrivals, details
 
 
 def hand_walk(
@@ -225,10 +233,17 @@ def step_budget(position: Point, target: Landmark, stride: float, max_turn: floa
 def aimed_targets(
     landmarks: Sequence[Landmark], line: Line, drift: float, error: float, rng: random.Random
 ) -> list[Landmark]:
-    """Where the hand actually aims: each landmark plus accumulated blind drift and a miss."""
+    """Where the hand actually aims: each landmark plus accumulated blind drift and a miss.
+
+    A passing landmark gets no error of its own: it shifts along with the landmarks around
+    it, so a smoothed route wobbles as much as the same route unsmoothed.
+    """
     drift_x = drift_y = 0.0
-    targets = []
+    targets: list[Landmark] = []
     for mark in landmarks:
+        if mark.passing:
+            targets.append(mark)
+            continue
         fine = mark.detail >= FINE_DETAIL
         if drift > 0 and mark.detail < SIGHTED:
             memory = min(line.blind.memory, FINE_MEMORY) if fine else line.blind.memory
@@ -240,7 +255,25 @@ def aimed_targets(
         x = mark.x + offset_x + rng.gauss(0, miss)
         y = mark.y + offset_y + rng.gauss(0, miss)
         targets.append(Landmark(x, y, mark.detail))
-    return targets
+    return shifted_passing(landmarks, targets)
+
+
+def shifted_passing(landmarks: Sequence[Landmark], targets: list[Landmark]) -> list[Landmark]:
+    """`targets` with every passing landmark moved by the shift of the aimed landmarks before
+    and after it, blended by its place between them."""
+    aimed = [i for i, mark in enumerate(landmarks) if not mark.passing]
+    result = list(targets)
+    for before, after in zip(aimed, aimed[1:]):
+        for i in range(before + 1, after):
+            t = (i - before) / (after - before)
+            shift_x = blend(targets[before].x - landmarks[before].x, targets[after].x - landmarks[after].x, t)
+            shift_y = blend(targets[before].y - landmarks[before].y, targets[after].y - landmarks[after].y, t)
+            result[i] = dataclasses.replace(landmarks[i], x=landmarks[i].x + shift_x, y=landmarks[i].y + shift_y)
+    return result
+
+
+def blend(a: float, b: float, t: float) -> float:
+    return a + (b - a) * t
 
 
 def landmarks_from_points(points: Sequence[Point], detail: float = DEFAULT_DETAIL) -> list[Landmark]:

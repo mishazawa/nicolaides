@@ -27,8 +27,9 @@ reminiscor-director plugin run nicolaides draw --scene panel.toml --style blind-
 - `--project <p>` adds the PNG as an image (a reference) of the project; it shows on the
   Canvas as a card. `--asset-name <name>` names it; the same name again is its next version.
 - `--style`: `blind-contour` (one continuous wandering line, like a blind contour study) or
-  `brush-manga` (brush ink, scribbled blacks, wind-line background) or `dotted-contour` (bare
-  outline in dots, crowded at details and sparse on long edges, no blacks). Without it: the scene's
+  `brush-manga` (brush ink, scribbled blacks, wind-line background), `dotted-contour` (bare
+  outline in dots, crowded at details and sparse on long edges, no blacks) or `book-ink` (old book illustration: bold contour, one or two
+  solid blacks, short hatching, bare paper). Without it: the scene's
   `style`, else the `default_style` setting.
 - `--style-file my-style.toml`: a style of the creator's own, in the same format as the
   built-ins (wins over `--style`).
@@ -82,6 +83,10 @@ follows = "cat"   # stays under the feet when a style resizes the body
 - A complete example: `examples/dog.toml` in this plugin's folder.
 - A route is `points` (`[x, y]` or `[x, y, detail]`, detail ≥ 0.6 = fine work: eyes, mouth),
   or a `spiral`, or a `zigzag`. Landmarks are rough on purpose: the hand adds the wobble.
+  For a round form add `smooth = true` to the route; without it few points read as a polygon.
+- What a drawing hides behind it (white-out styles): everything between its outermost lines, or
+  exactly one closed outline. `cover = ["route"]` names the outline(s) yourself (for legs, an
+  arch, a hand), `cover = []` hides nothing (hair, folds).
 - Shading inside a form is a `fill` of the band between two routes of the drawing:
   `{kind = "scribble", between = ["a", "b"]}` is a solid black,
   `{kind = "hatching", between = ["a", "b"], angle = 45, gap = 4, cross = true}` thin parallel

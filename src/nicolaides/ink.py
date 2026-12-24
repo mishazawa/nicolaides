@@ -13,6 +13,8 @@ Nib kinds (`nib.kind`):
 - `dots`: like `round`, but the pen leaves separate touches: close together where the hand is
   slow, spread out where it is fast (`pen_dots.py`).
 
+`nib.fine_width` multiplies the width where the hand does fine work (landmark detail >= 0.6).
+
 Pressure (`[pressure]`): each step, with chance `change_chance`, the hand picks a new target
 pressure in `range` (oneline2). Pressure follows the target at rate `smoothing` and also
 wobbles by gauss(0, smoothing × change_chance) per step, clamped to `range`. So
@@ -25,6 +27,7 @@ import random
 from collections.abc import Sequence
 
 from .base_types import InkPath, Point
+from .hand import FINE_DETAIL
 from .pen_dots import dot_marks
 from .style_types import Nib, Pressure
 
@@ -33,6 +36,7 @@ CHUNK_OVERLAP = 2  # points shared with each neighbouring chunk
 TAPER_RANDOM = (0.6, 1.4)  # taper nib: end_taper fractions randomized by this factor
 TAPER_FLOOR = {"taper": 0.08, "chisel": 0.12, "round": 0.35, "dots": 0.35}  # thinnest end, × width
 TAPER_POWER = {"taper": 0.6, "chisel": 0.6, "round": 0.5, "dots": 0.5}
+FINE_RAMP = 5  # points before and after over which the pen lightens for fine work
 CHISEL_SPAN = 2  # chisel direction is measured over i-2 .. i+2
 
 
@@ -46,15 +50,19 @@ def ink_line(
     width: float | None = None,
     opacity: float = 1.0,
     end_taper: tuple[float, float] | None = None,
+    details: Sequence[float] | None = None,
 ) -> list[InkPath]:
     """Ink along a hand path, as overlapping polygon chunks.
 
     `width` overrides `nib.base_width` and `end_taper` overrides `nib.end_taper` for one line
-    (fills, lettering, background). Fewer than 2 points make no ink.
+    (fills, lettering, background). `details` (one per point, from the hand) makes fine work
+    `nib.fine_width` times as wide. Fewer than 2 points make no ink.
     """
     if len(points) < 2:
         return []
     half_widths = line_half_widths(points, nib, pressure, rng, width=width, end_taper=end_taper)
+    if details is not None:
+        half_widths = [w * f for w, f in zip(half_widths, fine_factors(details, nib))]
     return line_polygons(points, half_widths, nib, color, opacity, rng)
 
 
@@ -77,6 +85,7 @@ def ink_segments(
     width: float | None = None,
     weights: Sequence[float] | None = None,
     steady: Sequence[bool] | None = None,
+    details: Sequence[Sequence[float]] | None = None,
 ) -> list[list[InkPath]]:
     """Ink for one continuous line that was drawn in pieces (`hand.hand_segments`).
 
@@ -85,14 +94,17 @@ def ink_segments(
     starts at the previous piece's last point, which is counted once. `weights` (one per
     piece, default 1) multiply the width of each piece: the hand presses less on some parts
     of the line (a light travel between letters) without lifting the pen. A `steady` piece
-    ignores the pressure swells (letters are written with an even touch).
+    ignores the pressure swells (letters are written with an even touch). `details` (per
+    piece, one per point) works as in `ink_line`; a steady piece keeps its width.
     """
     points: list[Point] = []
     spans: list[tuple[int, int]] = []
-    for segment in segments:
+    factors: list[float] = []
+    for k, segment in enumerate(segments):
         start = len(points)
         skip = 1 if points and segment and segment[0] == points[-1] else 0
         points += segment[skip:]
+        factors += (fine_factors(details[k], nib) if details is not None else [1.0] * len(segment))[skip:]
         spans.append((max(0, start - skip), len(points)))
     if len(points) < 2:
         return [[] for _ in segments]
@@ -104,9 +116,22 @@ def ink_segments(
             continue
         weight = 1.0 if weights is None else weights[k]
         even = steady is not None and steady[k]
-        widths = [shape[i] * weight * (1.0 if even else pressures[i]) for i in range(start, end)]
+        widths = [shape[i] * weight * (1.0 if even else pressures[i] * factors[i]) for i in range(start, end)]
         result.append(line_polygons(points[start:end], widths, nib, color, 1.0, rng))
     return result
+
+
+def fine_factors(details: Sequence[float], nib: Nib) -> list[float]:
+    """Width multiplier at every point: `nib.fine_width` on fine work, 1 elsewhere, eased
+    over a few points so the line thins instead of stepping."""
+    if nib.fine_width == 1.0:
+        return [1.0] * len(details)
+    targets = [nib.fine_width if detail >= FINE_DETAIL else 1.0 for detail in details]
+    factors = []
+    for i in range(len(targets)):
+        window = targets[max(0, i - FINE_RAMP): i + FINE_RAMP + 1]
+        factors.append(sum(window) / len(window))
+    return factors
 
 
 def line_half_widths(

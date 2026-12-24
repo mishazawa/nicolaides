@@ -43,6 +43,7 @@ class Drawing:
     id: str
     routes: tuple[Route, ...]
     fills: tuple[Fill, ...] = ()
+    cover: tuple[str, ...] | None = None  # routes whose inside is whited out; None = see drawing_cover
     kind: Literal["drawing"] = "drawing"
 
 

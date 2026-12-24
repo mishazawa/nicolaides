@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: book ink (old pen-and-ink book illustration)
+# A bold, calm contour, one or two solid blacks, short hatching, bare paper.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "book-ink"
+name = "Book ink: bold contour, few solid blacks"
+version = 1
+
+[prompt]
+description = """
+An old book illustration in pen and ink, cut out on white paper.
+A bold, smooth contour that swells and thins, with small gaps where forms meet.
+One or two solid blacks (hair, a cap, a shoe) carry the picture; the clothes stay white with a few short folds.
+"""
+do = [
+  "pick one or two places for solid black and leave the rest white",
+  "hatch only small dark things: a sock, a glove, a gun stock, the side of a shoe",
+  "draw folds as short separate strokes at elbows, knees and waist",
+  "keep a face to a few marks, with detail >= 0.6 so its lines are thinner",
+  "give round forms smooth = true",
+]
+dont = ["no background, no frame, no cast shadow", "no screentone", "no lines of anything hidden behind something"]
+
+[line]
+step = 2.0
+steer = 0.3
+curvature_noise = 0.012
+landmark_error = 0.8
+overshoot = [0, 3]
+max_turn = 0.6
+
+[nib]
+kind = "taper"
+base_width = 4.9
+fine_width = 0.6           # a lighter line for eyes, mouth, nails (detail >= 0.6)
+end_taper = [0.08, 0.16]
+
+[pressure]
+range = [0.5, 1.5]
+change_chance = 0.05
+smoothing = 0.06
+
+[continuity]
+mode = "free"
+
+[lettering]
+height = 26
+width = 3.2
+
+[fills]
+shadow = "scribble"        # only when a scene asks for one
+solid_black = "scribble"
+scribble_spacing = 2.2
+scribble_width = 5
+shine_strokes = 0
+hatching = "lines"
+hatching_gap = 4.5
+hatching_angle = 60
+hatching_width = 2.0
+
+[occlusion]
+mode = "none"
+
+[background]
+kind = "none"
+
+[palette]
+paper = "#ffffff"
+ink = "#0d0d0d"
+white = "#ffffff"
+
+[texture]
+ink_edge_roughness = 0.7
+ink_breakup = 0.0
+paper_grain = 0.0
+
+[output]
+size = [640, 1290]
+scale = 2

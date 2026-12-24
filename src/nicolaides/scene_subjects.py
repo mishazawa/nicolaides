@@ -23,6 +23,7 @@ from .scene_values import (
     as_table,
     check_keys,
 )
+from .smooth_curve import smooth_landmarks
 
 PARTS = ("head", "body", "limb", "eye")
 SIDES = ("left", "right")
@@ -41,7 +42,7 @@ TONE_KEYS = {
 
 
 def parse_drawing(table: dict[str, Any], path: str) -> Drawing:
-    check_keys(table, ("id", "kind", "routes", "fills"), ("routes",), path)
+    check_keys(table, ("id", "kind", "routes", "fills", "cover"), ("routes",), path)
     raw_routes = as_list(table["routes"], f"{path}.routes")
     if not raw_routes:
         raise SceneError(f"{path}.routes: a drawing needs at least one route")
@@ -50,13 +51,19 @@ def parse_drawing(table: dict[str, Any], path: str) -> Drawing:
     check_unique(route_ids, f"{path}.routes")
     raw_fills = as_list(table.get("fills", []), f"{path}.fills")
     fills = tuple(parse_fill(f, f"{path}.fills[{i}]", route_ids) for i, f in enumerate(raw_fills))
-    return Drawing(id=table["id"], routes=routes, fills=fills)
+    cover = parse_cover(table["cover"], f"{path}.cover", route_ids) if "cover" in table else None
+    return Drawing(id=table["id"], routes=routes, fills=fills, cover=cover)
+
+
+def parse_cover(value: Any, path: str, route_ids: list[str]) -> tuple[str, ...]:
+    """The ids of the routes whose inside hides what is behind the drawing."""
+    return tuple(as_route_id(item, f"{path}[{i}]", route_ids) for i, item in enumerate(as_list(value, path)))
 
 
 def parse_route(value: Any, path: str) -> Route:
     """A route with `points`, or one helper (`spiral` / `zigzag`) expanded to landmarks."""
     table = as_table(value, path)
-    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side", "draw"), ("id",), path)
+    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side", "draw", "smooth"), ("id",), path)
     route_id = as_string(table["id"], f"{path}.id")
     path = f'{path} "{route_id}"'
     sources = [key for key in ("points", "spiral", "zigzag") if key in table]
@@ -69,6 +76,10 @@ def parse_route(value: Any, path: str) -> Route:
         points = parse_spiral(table["spiral"], f"{path}.spiral")
     else:
         points = parse_zigzag(table["zigzag"], f"{path}.zigzag")
+    if "smooth" in table and source != "points":
+        raise SceneError(f"{path}.smooth: only a route with points can be smoothed, not a {source}")
+    if as_bool(table.get("smooth", False), f"{path}.smooth"):
+        points = smooth_landmarks(points)
     part = as_choice(table["part"], PARTS, f"{path}.part") if "part" in table else None
     side = as_choice(table["side"], SIDES, f"{path}.side") if "side" in table else None
     draw = as_bool(table.get("draw", True), f"{path}.draw")
