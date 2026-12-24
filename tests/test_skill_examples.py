@@ -16,7 +16,7 @@ STYLES = [style_id for style_id, _, _ in list_builtin_styles()]
 
 
 def test_the_skill_has_examples() -> None:
-    assert [path.name for path in EXAMPLES] == ["person.toml", "seated.toml"]
+    assert [path.name for path in EXAMPLES] == ["figure.toml", "person.toml", "seated.toml"]
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda path: path.name)

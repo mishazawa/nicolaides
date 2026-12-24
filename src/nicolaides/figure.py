@@ -52,10 +52,8 @@ PARTS = ("head", "torso", "left_arm", "right_arm", "left_leg", "right_leg")
 SPECK = 0.08  # heads: a visible stretch of a line shorter than this is not drawn
 RAISED_THIGH = math.radians(50)  # a thigh this far off the spine's direction lies over the torso
 SHORT_THIGH = 0.6  # ... and so does one that looks this short (it points at the viewer)
-ARM_IN_FRONT = 0.25  # heads: an arm whose elbow or wrist is no farther than this behind its shoulder
-ARM_OVER = 1.2  # heads: such an arm is ranked this much nearer than its wrist, or the hips
-ARM_BEHIND = 3.0  # heads: any other arm is ranked this far behind the hips
-HEAD_OVER = 0.3
+ARM_OVER = 0.1  # heads: an arm is ranked this much nearer than its elbow and wrist are
+HEAD_OVER = 0.3  # heads: and the head this much nearer than the nose
 SMALL_HEAD = 2.0  # warnings: a head under this many smallest shapes of the style
 COVER_SUFFIX = "_cover"
 
@@ -185,20 +183,19 @@ def thigh_raised(side: str, skeleton: Skeleton, head_px: float) -> bool:
 
 def part_depths(depths: dict[str, float]) -> dict[str, float]:
     """How far each body part is (bigger = farther). A joint without a depth counts as
-    being as far as the hips. An arm is either over the torso or behind it, never level
-    with it: over when its elbow or wrist is not behind its shoulder."""
-    hip_depths = [depths[name] for name in ("L_hip", "R_hip") if name in depths]
-    hips = sum(hip_depths) / len(hip_depths) if hip_depths else sum(depths.values()) / len(depths)
+    being as far as the torso, and a torso without depths as being at 0. A limb is as far as the middle of its lower half; an arm
+    level with the torso goes over it, as does the head."""
+    given = [depths[name] for name in ("L_sh", "R_sh", "L_hip", "R_hip") if name in depths]
+    torso = sum(given) / len(given) if given else 0.0
 
     def far(name: str) -> float:
-        return depths.get(name, hips)
+        return depths.get(name, torso)
 
     head = far("nose") if "nose" in depths else (far("L_ear") + far("R_ear")) / 2
-    rank = {"torso": hips, "head": head - HEAD_OVER}
+    rank = {"torso": torso, "head": head - HEAD_OVER}
     for side in SIDES:
-        shoulder, elbow, wrist, knee, ankle = (far(joint_name(side, j)) for j in ("sh", "el", "wr", "kn", "an"))
-        in_front = min(elbow, wrist) <= shoulder + ARM_IN_FRONT
-        rank[f"{side}_arm"] = min(wrist, hips) - ARM_OVER if in_front else hips + ARM_BEHIND
+        elbow, wrist, knee, ankle = (far(joint_name(side, j)) for j in ("el", "wr", "kn", "an"))
+        rank[f"{side}_arm"] = (elbow + wrist) / 2 - ARM_OVER
         rank[f"{side}_leg"] = (knee + ankle) / 2
     return rank
 

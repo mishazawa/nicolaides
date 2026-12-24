@@ -37,7 +37,9 @@ Station = tuple[Point, float]  # a point on a limb's axis and the half width the
 
 def tube_edges(stations: Sequence[Station]) -> tuple[list[Point], list[Point]]:
     """The two edges of a limb whose axis runs through `stations`: one on the side the
-    axis's direction turns to (`plane.turned`), one on the other."""
+    axis's direction turns to (`plane.turned`), one on the other. Where the axis bends
+    back by more than a right angle (a folded knee or elbow) the outer edge goes round the
+    joint and the inner edge makes one crease."""
     first: list[Point] = []
     second: list[Point] = []
     last = len(stations) - 1
@@ -45,6 +47,14 @@ def tube_edges(stations: Sequence[Station]) -> tuple[list[Point], list[Point]]:
         into = unit(sub(point, stations[i - 1][0])) if i > 0 else unit(sub(stations[1][0], point))
         out = unit(sub(stations[i + 1][0], point)) if i < last else into
         across_in, across_out = turned(into), turned(out)
+        if dot(into, out) < 0:
+            tip = unit(sub(into, out))  # points out of the fold
+            crease = add(point, tip, -half * min(MITRE, 1.0 / max(abs(dot(tip, across_in)), 1e-6)))
+            outer, inner = (first, second) if dot(across_in, tip) > 0 else (second, first)
+            sign = 1.0 if outer is first else -1.0
+            outer += [add(point, across_in, sign * half), add(point, tip, half), add(point, across_out, sign * half)]
+            inner.append(crease)
+            continue
         across = unit(add(across_in, across_out), across_in)
         reach = half / max(dot(across, across_in), 1.0 / MITRE)
         first.append(add(point, across, reach))
