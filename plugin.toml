@@ -30,7 +30,7 @@ returns = { image = "file:image", svg = "file:svg?" }
 name = "default_style"
 label = "Style when none is given"
 type = "choice"
-choices = ["blind-contour", "brush-manga", "dotted-contour", "book-ink"]
+choices = ["blind-contour", "brush-manga", "dotted-contour", "book-ink", "dry-brush"]
 default = "brush-manga"
 description = "used when neither the scene nor the run names a style"
 

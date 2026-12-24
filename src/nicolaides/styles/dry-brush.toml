@@ -1,0 +1,90 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: dry brush (a brush pen that is running out of ink)
+# Every stroke is a bundle of bristles: streaks along the stroke, dry gaps, ragged ends.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "dry-brush"
+name = "Dry brush: strokes made of bristles"
+version = 1
+
+[prompt]
+description = """
+A drawing with a half-dry brush pen on white paper. Every stroke is made of bristles:
+it shows streaks along its length, breaks up where the hand is fast or light, and ends ragged.
+Few, long, confident strokes. Hair, fur, grass and cloth are drawn as strokes laid side by side.
+"""
+do = [
+  "draw with long strokes in the direction the thing grows or hangs: hair from the parting, fur along the body, grass upward",
+  "lay several strokes side by side for a mass of hair or a dark shape; let paper show between them",
+  "give long round strokes smooth = true",
+  "keep small things (eyes, mouth, fingers) to a few marks with detail >= 0.6, which are drawn with the tip",
+  "a zigzag route reads as a scribble of brush strokes: use it for a tuft or a dark patch",
+]
+dont = [
+  "no small closed shapes: the brush is wide and fills them",
+  "no screentone, no frame, no background",
+  "no lines of anything hidden behind something",
+]
+
+[line]
+step = 2.2
+steer = 0.22
+curvature_noise = 0.02
+landmark_error = 1.5
+overshoot = [0, 8]
+max_turn = 0.5
+
+[nib]
+kind = "bristle"           # one stroke = `bristles` thin lines side by side, each running dry on its own
+base_width = 10
+fine_width = 0.3           # the tip of the brush for eyes, mouth, fingers (detail >= 0.6)
+end_taper = [0.04, 0.10]
+bristles = 10              # thin lines across a stroke of base_width (a thinner stroke has fewer)
+bristle_spread = 0.35      # at full pressure the bristles fan out this much wider than the line
+bristle_dryness = 0.45     # 0 = no bristle ever breaks off, 1 = more gaps than ink
+bristle_variation = 0.4    # how unequal the bristles are in width and in how soon they dry
+bristle_load = 900         # px of line one dip of ink lasts; a longer stroke fades out. 0 = never
+                           # (set 0 with a one-line continuity mode: there a subject is one stroke)
+
+[pressure]
+range = [0.55, 1.4]
+change_chance = 0.04
+smoothing = 0.07
+
+[continuity]
+mode = "free"
+
+[lettering]
+height = 26
+width = 3.0
+
+[fills]
+shadow = "scribble"
+solid_black = "scribble"   # blacks are streaky: brush strokes back and forth
+scribble_spacing = 3.4
+scribble_width = 7
+shine_strokes = 0
+hatching = "lines"
+hatching_gap = 6
+hatching_angle = 55
+hatching_width = 2.4
+
+[occlusion]
+mode = "none"
+
+[background]
+kind = "none"
+
+[palette]
+paper = "#f7f4ec"
+ink = "#161514"
+
+[texture]
+ink_edge_roughness = 0.5
+ink_breakup = 0.0
+paper_grain = 0.3
+
+[output]
+size = [700, 990]
+scale = 2

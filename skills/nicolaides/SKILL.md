@@ -1,6 +1,6 @@
 ---
 name: nicolaides
-description: Draw a picture with the Nicolaïdes engine, a simulated hand that inks a scene TOML into a PNG. Use when the user says "draw it with Nicolaides", "нарисуй Николаидесом", "нарисуй в Николаидесе", "нарисуй сам" in a project that uses it, asks for a hand-drawn line drawing, a blind contour, an ink or manga panel, drawn lettering, or names a style (blind-contour, brush-manga, dotted-contour, book-ink). Not for photoreal or colour images.
+description: Draw a picture with the Nicolaïdes engine, a simulated hand that inks a scene TOML into a PNG. Use when the user says "draw it with Nicolaides", "нарисуй Николаидесом", "нарисуй в Николаидесе", "нарисуй сам" in a project that uses it, asks for a hand-drawn line drawing, a blind contour, an ink or manga panel, drawn lettering, or names a style (blind-contour, brush-manga, dotted-contour, book-ink, dry-brush). Not for photoreal or colour images.
 ---
 
 # Drawing with Nicolaïdes
@@ -77,11 +77,17 @@ there, they follow the style's settings. For the built-ins:
 | `dotted-contour` | bare outline in dots, no blacks | lifts between routes | 1.9 px | 6 px | 3 px |
 | `brush-manga` | loose brush, scribbled blacks, wind-line background, white-out | lifts between routes | 3.4 px | 14 px | 7 px |
 | `blind-contour` | one wandering line per subject; the whole drawing bends and drifts on purpose | never lifts inside a subject | 3.6 px | 11 px | 5 px |
+| `dry-brush` | a wide half-dry brush: every stroke is streaks of bristles with dry gaps and ragged ends | lifts between routes | 10 px | 30 px | 15 px |
 
 For a clean, readable figure use `book-ink`. `brush-manga` is loose and `blind-contour` is
 wrong on purpose: say so before the user reads the looseness as a mistake. A style's don't
 list wins over the examples here (no cast shadow in `book-ink`: show the floor with a short
 ground stroke instead).
+
+`dry-brush` is for what is made of strands: hair, fur, grass, cloth. Its line is wide, so
+draw big and with few routes: one long `smooth` route per lock of hair, several side by
+side for a mass, a `zigzag` route for a tuft. Landmarks with `detail >= 0.6` are drawn with
+the tip of the brush, as a thin solid line (eyes, a mouth).
 
 ## Rules that prevent the usual artifacts
 

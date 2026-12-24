@@ -9,7 +9,7 @@ name the place and suggest a fix.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `style` | string | none (the caller picks) | Built-in style id (`blind-contour`, `brush-manga`, `dotted-contour`, `book-ink`) or a `.toml` path |
+| `style` | string | none (the caller picks) | Built-in style id (`blind-contour`, `brush-manga`, `dotted-contour`, `book-ink`, `dry-brush`) or a `.toml` path |
 | `seed` | integer | `0` | Same seed + same scene = same drawing. Each subject gets its own RNG `"{seed}:{id}"`, so editing one subject doesn't change the others |
 | `[canvas] size` | `[w, h]` integers | style `output.size` | The coordinate space of all landmarks. Output pixels = size × style `output.scale` |
 | `[overrides]` | table | `{}` | Style keys to change for this scene, dotted: `"line.blind.drift" = 2.0`, `"background.kind" = "none"`, `"background.box" = [0, 200, 700, 990]` (background only inside that box, e.g. to keep a caption zone empty). Validated like a style file |

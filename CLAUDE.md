@@ -17,7 +17,7 @@ picture and `prototypes/` holds throwaway experiments.
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
 line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
 chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`smooth_curve.py`, `outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+`pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line), `smooth_curve.py`, `outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
 one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
@@ -134,6 +134,15 @@ Goal: a human opens any file and edits it without learning a framework.
   - `nib.kind = "dots"` (`pen_dots.py`): the pen touches the paper at an even rhythm while the hand
     changes speed, so touches crowd at ends, corners and random hesitations and spread out between
     them. Each touch is a short piece of the hand's path. White-out always uses a solid nib.
+  - `nib.kind = "bristle"` (`pen_bristles.py`): a stroke is `nib.bristles` thin lines side by side
+    (fewer in a thinner line), each an offset of the hand's path with its own wander, weight and
+    ragged start and end. A bristle breaks off and comes back (`bristle_dryness`; more where
+    pressure is low and away from ends and corners, where the hand is fast) and runs out past
+    `bristle_load` px. `pen_bristles.py` returns (points, half widths) per unbroken run and
+    `ink.py` chunks each as usual. Letters (`ink_line(..., solid=True)`, steady pieces of the one
+    line) and lines thinner than a hair per bristle (`fine_width`) stay solid. `data-lines`
+    counts strokes, not bristles. The keys of the `dots` and `bristle` nibs are tested in
+    `tests/test_pen_dots.py` / `tests/test_pen_bristles.py`, not in `PERTURBATIONS`.
   - `background.kind = "hatching"`: parallel diagonal hand strokes; `"screentone"`: a grid of
     tiny hand-drawn dots (short spiral routes). Both reuse `line_width`, `row_gap`, `opacity`.
   - `continuity.mode = "one_line"`: port of `prototypes/oneline.py`, the pen never lifts and

@@ -28,8 +28,9 @@ reminiscor-director plugin run nicolaides draw --scene panel.toml --style blind-
   Canvas as a card. `--asset-name <name>` names it; the same name again is its next version.
 - `--style`: `blind-contour` (one continuous wandering line, like a blind contour study) or
   `brush-manga` (brush ink, scribbled blacks, wind-line background), `dotted-contour` (bare
-  outline in dots, crowded at details and sparse on long edges, no blacks) or `book-ink` (old book illustration: bold contour, one or two
-  solid blacks, short hatching, bare paper). Without it: the scene's
+  outline in dots, crowded at details and sparse on long edges, no blacks), `book-ink` (old book illustration: bold contour, one or two
+  solid blacks, short hatching, bare paper) or `dry-brush` (a wide half-dry brush: every
+  stroke is streaks of bristles with dry gaps; for hair, fur, grass). Without it: the scene's
   `style`, else the `default_style` setting.
 - `--style-file my-style.toml`: a style of the creator's own, in the same format as the
   built-ins (wins over `--style`).

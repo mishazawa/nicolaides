@@ -141,7 +141,7 @@ bigger head, a shorter body). For a person:
 - `part = "head"` for the head and face, `part = "eye"` for the eyes;
 - `part = "body"` for everything else, limbs included, so the figure stays in one piece;
 
-In `book-ink`, `dotted-contour` and `brush-manga` the proportions are neutral and `part`
+In `book-ink`, `dotted-contour`, `dry-brush` and `brush-manga` the proportions are neutral and `part`
 changes nothing. In `blind-contour` the head grows, the body shrinks and the whole drawing
 bends: that is the style. For a straighter figure there, put `"proportions.warp" = 0` in
 `[overrides]`.
