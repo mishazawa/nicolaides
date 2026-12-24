@@ -17,7 +17,7 @@ name the place and suggest a fix.
 
 ## Subjects
 
-Every subject has a unique `id` and a `kind`: `drawing`, `frame`, `bubble`, `text`, `shadow` or `tone`.
+Every subject has a unique `id` and a `kind`: `drawing`, `figure`, `frame`, `bubble`, `text`, `shadow` or `tone`.
 
 Every kind also takes `offset = [dx, dy]` and `scale = s`: the subject's coordinates are
 multiplied by `scale`, then moved by `offset`. Compose a figure in its own coordinates (say
@@ -136,6 +136,97 @@ Within a drawing the ink is laid in this order: white-out (styles with `occlusio
 `screentone` fills in the order listed, then the line work of the routes on top. Fills are
 not counted in `data-lines`.
 
+### `figure`: a person, from a skeleton
+
+You give the joints (or name a pose) and a head size. The engine builds the body around
+them as ordinary routes and draws it as a `drawing`: two arms, two legs, a torso, a head,
+hands with four fingers and a thumb. Use it for every person; write a person as raw routes
+only for what it cannot do.
+
+```toml
+[[subjects]]
+id = "woman"
+kind = "figure"
+head_px = 90                      # one head, crown to chin, in canvas px
+joints = {nose = [250, 112], L_ear = [280, 104], R_ear = [220, 104],
+          L_sh = [318, 186], R_sh = [182, 186], L_hip = [288, 392], R_hip = [212, 392],
+          R_el = [128, 262], R_wr = [112, 160]}        # the right arm is raised
+
+[[subjects]]
+id = "man"
+kind = "figure"
+head_px = 90
+pose = "walk"                     # the engine's mannequin instead of joints
+at = [640, 395]                   # where the hips go
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `head_px` | number, required | | Height of the head in px. Every body length and thickness is measured in heads. A standing adult is about 7.5 heads tall |
+| `joints` | table | | The skeleton: joint name = `[x, y]` or `[x, y, depth]`. Exactly one of `joints`, `pose` |
+| `pose` | `"stand"`, `"walk"`, `"sit"`, `"sit_crossed"`, `"lie"` | | A pose of the built-in mannequin, seen by `camera`. Needs `at` |
+| `at` | `[x, y]` | | With `pose`: where the middle of the hips goes |
+| `camera` | `{height, distance}` | `{height = 1.0, distance = 8.0}` | With `pose`: the viewer's eye, in heads above the hips and heads away (at least 4; nearer = stronger perspective) |
+| `hands` | table | `{detail = "auto"}` | `detail = "auto" | "mitten" | "lines" | "fingers"`, and per hand `left = {curl, shows}`, `right = {...}` |
+| `face` | bool | `true` | Eyes, nose, mouth (in profile one eye and the mouth). `false` for a bare head |
+| `hair` | `"scribble"`, `"hatching"`, `"screentone"`, `"none"` | `"scribble"` | A hairline, filled with that fill. `"none"` = bald; draw your own hair or hat as routes |
+| `body` | table | `{arm = 0.32, leg = 0.56, neck = 0.45, chest = 0.9, shoulders = 1.5}` | Build, in heads: thickness of the upper arm and the thigh, width of the neck, depth of the chest seen from the side, width across the shoulders seen from the front |
+| `routes`, `fills`, `cover` | as in a `drawing` | | Your own routes in the same coordinates: clothes, a hat, what the hand holds. Drawn after the body. A closed route named in `cover` hides the body lines behind it |
+
+**Joints.** `L_` and `R_` are the person's own left and right (in a front view `L_sh` is on
+the viewer's right), the names a pose detector gives:
+
+| Joint | | Without it |
+|---|---|---|
+| `L_sh`, `R_sh`, `L_hip`, `R_hip` | shoulders, hips | required |
+| `nose`, `L_ear`, `R_ear` | the head: its place, and which way it looks | at least one is required |
+| `neck` | base of the neck | the middle of the shoulders |
+| `L_el`, `L_wr`, `L_tip` (and `R_`) | elbow, wrist, tip of the middle finger | the arm hangs at the side; an elbow alone is bent a little outward; the hand continues the forearm |
+| `L_kn`, `L_an`, `L_he`, `L_to` (and `R_`) | knee, ankle, heel, toe | the leg goes straight down from the hip; the foot points where the figure looks |
+
+Give only what the pose needs: a standing person who waves is seven joints and one arm.
+Bone lengths in heads (upper arm 1.35, forearm 1.15, thigh 1.85, shin 1.8, shoulders to
+hips 2.2; the table is in `figure_skeleton.py`) are what `check` measures against: a bone
+drawn shorter is a limb that points at the viewer, a bone more than 1.2 × its length is a
+warning.
+
+**The view comes from the joints**, there is no key for it. The nose between the ears = from
+the front; off to one side = three-quarter; out beyond the ear = profile (then put both
+ears at one point, the middle of the head); `L_sh` on the viewer's left = from behind. Shoulders closer together
+than `body.shoulders` = a turned torso, drawn narrower.
+
+**What covers what.** Body parts are drawn far to near, and a line behind a nearer part is
+left out, in every style (no white-out needed). Without depths: in a side view the far arm
+and leg go behind the torso and the near arm over it; a leg goes over the torso when its
+thigh is raised or points at the viewer. To say otherwise give a `depth` as the third
+number of the joints concerned, in heads, larger = farther from the viewer, 0 = the torso:
+`R_el = [200, 300, -1], R_wr = [250, 330, -1]` puts the right arm in front of the body. A
+named pose sets every depth itself.
+
+**Hands.** `hands.detail`: `"mitten"` (one shape and a thumb), `"lines"` (the mitten with
+three lines between the fingers) or `"fingers"` (four separate fingers and a thumb).
+`"auto"` picks the finest the style can draw at this `head_px` (a palm is 0.4 heads), so
+the same scene gives fingers in `dotted-contour` and a mitten in `book-ink`. Per hand:
+`curl` 0 (open) to 1 (a fist), default 0.5; `shows = "palm" | "back" | "none"`, by default
+what the view shows (`"none"` leaves the hand out: it holds something you draw yourself).
+The thumb's side follows from which hand it is and which face shows.
+
+**Route ids** of the body are fixed, so your own routes cannot use them: `head` (or `skull`,
+`profile`, `jaw`), `eye`, `eye_far`, `eye_near`, `nose`, `mouth`, `hair`, `torso_left`,
+`torso_right`, `seat`, and per side `left_arm_outer`, `left_arm_inner`, `left_hand`,
+`left_thumb`, `left_finger_1..4`, `left_finger_line_1..3`, `left_leg_outer`,
+`left_leg_inner`, `left_foot`. A line cut in two by a nearer part gets `_2`, `_3`. In a
+one-line style they are ordered as one walk around the figure.
+
+A `shadow` can `follows` a figure. `offset` and `scale` move the joints and `head_px`.
+`check` and every render warn about a bone longer than the body allows, a head too small
+for the style, and `hands.detail` finer than the style can draw.
+
+**From a photo:** `nicolaides joints photo.jpg` (optional, needs `pip install
+'nicolaides[photo]'`) prints such a subject with the joints a pose detector found. Treat
+it as a first guess: render it and look, because a detector is often wrong about a hidden
+or crossed limb while reporting high confidence.
+
 ### `frame`: the panel border
 
 | Key | Type | Meaning |
@@ -211,7 +302,8 @@ will not draw well in that style:
   style can draw: it closes into a blot or a knot;
 - in a one-line style, a long travel from the end of one route to the start of the next:
   that line shows and reads as something extra;
-- landmarks outside the canvas.
+- landmarks outside the canvas;
+- in a `figure`: a bone longer than the body allows, a head too small for the style.
 
 Each names the subject and the route. `nicolaides style <id>` prints the style's limits in
 px. Fix the scene until a render reports no warnings, or you know why one stays.

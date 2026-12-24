@@ -11,7 +11,7 @@ from typing import Any
 
 from .errors import SceneError, StyleError
 from .scene_subjects import SUBJECT_PARSERS, check_unique
-from .scene_types import Box, Drawing, Frame, Scene, Shadow, Subject
+from .scene_types import Box, Drawing, Figure, Frame, Scene, Shadow, Subject
 from .placement import place_subject
 from .scene_values import as_choice, as_int, as_list, as_point, as_positive, as_string, as_table, check_keys
 from .style import apply_overrides, flatten_overrides
@@ -19,6 +19,9 @@ from .style_types import SCENE_KINDS, Style
 
 HEADER_KEYS = ("style", "seed", "canvas", "overrides", "subjects")
 PLACEMENT_KEYS = ("offset", "scale")  # every subject kind takes them (placement.py)
+# A figure is a kind in the scene only: it becomes a drawing before anything is drawn, so
+# styles order and overlap it as a drawing and never name it in `subjects_order`.
+SUBJECT_KINDS = (*SCENE_KINDS, "figure")
 RESERVED_ID = "background"  # the SVG group of the style's background marks
 FRAME_MARGIN = 42.0  # px between the canvas edge and a frame without a box
 
@@ -59,8 +62,8 @@ def scene_from_table(data: dict[str, Any]) -> Scene:
 
 
 def check_follows(subjects: tuple[Subject, ...]) -> None:
-    """A shadow's `follows` must name a drawing of the scene."""
-    drawings = [s.id for s in subjects if isinstance(s, Drawing)]
+    """A shadow's `follows` must name a drawing or a figure of the scene."""
+    drawings = [s.id for s in subjects if isinstance(s, (Drawing, Figure))]
     for subject in subjects:
         if isinstance(subject, Shadow) and subject.follows is not None and subject.follows not in drawings:
             hint = difflib.get_close_matches(subject.follows, drawings, n=1)
@@ -105,7 +108,7 @@ def parse_subject(value: Any, index: int) -> Subject:
     if subject_id == RESERVED_ID:
         raise SceneError(f'{path}.id: "{RESERVED_ID}" is reserved for the style\'s background; pick another id')
     path = f'{path} "{subject_id}"'
-    kind = as_choice(table["kind"], SCENE_KINDS, f"{path}.kind")
+    kind = as_choice(table["kind"], SUBJECT_KINDS, f"{path}.kind")
     offset = as_point(table["offset"], f"{path}.offset") if "offset" in table else (0.0, 0.0)
     scale = as_positive(table["scale"], f"{path}.scale") if "scale" in table else 1.0
     own_keys = {key: value for key, value in table.items() if key not in PLACEMENT_KEYS}

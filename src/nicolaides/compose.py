@@ -66,6 +66,7 @@ from .drawing_marks import (
     zone_edge,
     zone_paths,
 )
+from .figure import with_figures
 from .fills import SHADOW_ROW_FACTOR, row_offsets, shadow_marks, shadow_route, whiteout
 from .hand import hand_path, hand_pieces, hand_walk
 from .ink import ink_line, ink_segments
@@ -103,6 +104,7 @@ class Drawn:
 
 def compose_scene(scene: Scene, style: Style, seed: int) -> tuple[SubjectInk, ...]:
     """Ink for the background and every subject, in draw order (later is on top)."""
+    scene = with_figures(scene, style)
     canvas = canvas_size(scene, style)
     shaped = tuple(with_proportions(s, style, seed) for s in scene.subjects)
     placed = tuple(follow_drawing(s, scene.subjects, shaped) for s in shaped)

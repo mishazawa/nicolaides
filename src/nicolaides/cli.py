@@ -1,4 +1,4 @@
-"""Command-line interface: `nicolaides render | styles | style | check | scene-format`."""
+"""Command-line interface: `nicolaides render | styles | style | check | scene-format | joints`."""
 
 import argparse
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import SceneError, StyleError
+from .photo_joints import MIN_CONFIDENCE, PhotoJointsError, photo_figure
 from .png import PngBackendError
 from .render import render, resolve_style, summary, write_outputs
 from .scene import load_scene, parse_scene, scene_format_doc
@@ -21,7 +22,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.run(args)
-    except (SceneError, StyleError, PngBackendError, ValueError) as exc:
+    except (SceneError, StyleError, PngBackendError, PhotoJointsError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -62,6 +63,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     doc = commands.add_parser("scene-format", help="print the scene format reference")
     doc.set_defaults(run=run_scene_format)
+
+    joints = commands.add_parser(
+        "joints", help="print a figure subject with the joints of the person in a photo (needs the photo extra)"
+    )
+    joints.add_argument("photo", help="an image file with one person")
+    joints.add_argument("--model", help="MediaPipe pose model .task file (default: $NICOLAIDES_POSE_MODEL, then the cache)")
+    joints.add_argument("--scale", type=float, default=1.0, help="canvas px per photo px (default 1)")
+    joints.add_argument(
+        "--min-confidence", type=float, default=MIN_CONFIDENCE,
+        help=f"joints the detector is less sure of are left out (default {MIN_CONFIDENCE})",
+    )
+    joints.add_argument("--id", default="person", help='id of the subject (default "person")')
+    joints.set_defaults(run=run_joints)
     return parser
 
 
@@ -119,6 +133,11 @@ def run_check(args: argparse.Namespace) -> int:
 
 def run_scene_format(args: argparse.Namespace) -> int:
     print(scene_format_doc())
+    return 0
+
+
+def run_joints(args: argparse.Namespace) -> int:
+    print(photo_figure(args.photo, args.model, args.scale, args.min_confidence, args.id))
     return 0
 
 

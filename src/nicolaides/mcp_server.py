@@ -31,6 +31,12 @@ Workflow:
    for a different take. Pass save_to (an absolute .png path) to keep the files.
 
 Rules for composing a scene:
+- A person is kind = "figure": give head_px and either joints (L_sh, R_sh, L_hip, R_hip,
+  nose/ears, plus the elbows, wrists, knees, ankles the pose needs; L/R are the person's
+  own) or pose = "stand" | "walk" | "sit" | "sit_crossed" | "lie" with at = [x, y]. The
+  engine builds the body: two arms, two legs, hands with a thumb, hidden lines left out.
+  Add clothes as the figure's own routes. Write a person as raw routes only for what a
+  figure cannot do.
 - Routes are the path a hand takes, in the order it would go: start where a person would
   start, go around a shape in one direction, keep the travel between routes short.
 - Give landmarks, not shapes: 5-12 rough points per contour. The hand adds the wobble,

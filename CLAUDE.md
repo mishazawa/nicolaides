@@ -17,7 +17,7 @@ picture and `prototypes/` holds throwaway experiments.
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
 line work, lettering; the `one_line` mode) using `hand.py` (the hand), `ink.py` (width,
 chunked polygons), `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes),
-`pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line), `smooth_curve.py`, `outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
+`pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line), `smooth_curve.py`, `outline_cover.py`, `figure.py` (a skeleton → a drawing's routes), `fills.py`, `region_fills.py`, `background.py`, `lettering.py` → `svg_document.py` → `png.py`; `render.py` is the
 one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
@@ -31,6 +31,7 @@ uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
 uv run nicolaides check src/nicolaides/styles/blind-contour.toml
+uv run nicolaides joints photo.jpg        # optional (uv sync --extra photo): a person's joints as a figure subject
 uv run nicolaides-mcp                     # MCP server on stdio (tools: list_styles, get_style,
                                           #   scene_format, render_scene)
 echo '{"inputs": {"scene": "/abs/scene.toml"}, "config": {}, "out_dir": "/tmp/o"}' \
@@ -116,6 +117,28 @@ Goal: a human opens any file and edits it without learning a framework.
   along it (closed, firmly steered, no blind drift) so the zone's edge wobbles. The `tone`
   subject is such a zone on its own (`points`, `pattern`, the fill keys, `outline`), drawn
   right after the frame in styles with `subjects_order`; `data-lines` 0 unless `outline`.
+- **A figure becomes an ordinary drawing** (`figure.with_figures`, called first in
+  `compose_scene` and in `lint.scene_warnings`): after that it goes through the same hand,
+  proportions, white-out and one-line code, and counts as kind `drawing` for
+  `subjects_order` and `data-kind`. One concept per file: `figure_skeleton.py` (joint names,
+  bone lengths in heads, missing joints, the view, bone warnings), `figure_mannequin.py`
+  (named poses, a 3D mannequin seen by a camera), `figure_forms.py` (a form = a closed
+  outline + its lines; tubes), `figure_limbs.py`, `figure_torso.py`, `figure_hands.py`,
+  `figure_head.py`, `hidden_lines.py`, `plane.py`.
+  - The view is read from the joints (`seen_from`), there is no `facing` key.
+  - Forms are ordered far to near: by joint depths when any is given (named poses give
+    all), else by the view (`view_order`). The part of a line inside a nearer form's
+    outline is cut out of the landmarks before the hand draws (`hidden_lines.py`), so
+    nothing shows through in styles without white-out too. With `occlusion.mode =
+    "whiteout"` each form's outline is also a `draw = false` route in `cover`.
+  - Hands: `mitten`, `lines` or `fingers` (always four fingers and a thumb); `auto` takes
+    the finest the style can draw (`pen_limits.narrowest_turn` against the palm).
+  - Body numbers are constants in those modules, not style keys. A figure's lint is its
+    bones and its size; small-shape warnings are only for the scene's own routes.
+- **`nicolaides joints photo.jpg`** (`photo_joints.py`): MediaPipe pose landmarks → a
+  `figure` subject as TOML text. `mediapipe` is the optional `photo` extra and only that
+  module imports it (inside the function); the pose model file is downloaded by the user.
+  Joints under `--min-confidence` are written as comments. A first guess to look at.
 - **What a drawing whites out:** by default each row from the leftmost to the rightmost inked
   point (closes forms made of open lines). A drawing with one closed inked route, or with
   `cover = [routes]` (`draw = false` ones allowed), whites out exactly the inside of those
@@ -161,13 +184,16 @@ Goal: a human opens any file and edits it without learning a framework.
   `[canvas].size` is the landmark coordinate space and wins over the style's `output.size`
   (which is only the default); `output.scale` still comes from the style. Background is set by
   the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
-- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow | tone`.
+- `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | figure | frame | bubble | text | shadow | tone`.
 - `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
   helpers `spiral`, `zigzag`.
   `fills = [{kind = "scribble" | "hatching" | "screentone", between = [route_a, route_b], ...}]`:
   scribble is a solid black (skipped when `fills.solid_black = "none"`); hatching takes
   `angle`, `gap`, `cross`; screentone `angle`, `gap`, `dot`, `fade` (skipped when
   `fills.hatching` / `fills.screentone` is `"none"`).
+- `figure`: a person from a skeleton. `head_px` and either `joints` (the issue-#14 names
+  `L_sh`, `R_el`, `L_kn`, `nose`, ...; `[x, y]` or `[x, y, depth]`) or `pose` + `at` (+ `camera`);
+  `hands = {detail, left = {curl, shows}, right}`, `face`, `hair`, `body`, own `routes` / `fills` / `cover`.
 - `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
 - `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
   `body` from its top center, `limb` stretched in y by `limb_length`, `eye` moves with the head.
@@ -213,8 +239,9 @@ What the engine must provide for it:
 The repo root is also a Claude Code plugin (`.claude-plugin/plugin.json`, `marketplace.json`)
 that starts `nicolaides-mcp` (`mcpServers` in `plugin.json`, not a root `.mcp.json`, which
 this repo's own sessions would load too) and has one skill, `skills/nicolaides/`: `SKILL.md` (how to draw with the engine: run it, the
-look-and-fix loop, per-style limits), `figures.md` (people and animals, joints first) and
-`person.toml` (worked example, must render in every built-in style). `.claude/skills/nicolaides`
+look-and-fix loop, per-style limits), `figures.md` (people: the `figure` subject first, raw
+routes for the rest; animals) and the worked examples `figure.toml`, `person.toml`,
+`seated.toml` (each must render in every built-in style). `.claude/skills/nicolaides`
 is a link to it, so sessions in this repo have the skill too.
 
 - To draw a picture in this repo, follow that skill. Never write separate drawing code.
