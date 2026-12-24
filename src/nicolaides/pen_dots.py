@@ -56,18 +56,24 @@ def distances_along(points: Sequence[Point]) -> list[float]:
 
 def stops(points: Sequence[Point], travelled: Sequence[float], nib: Nib, rng: random.Random) -> list[float]:
     """Where along the path the hand almost stops: both ends, corners, and random hesitations."""
-    places = [0.0, travelled[-1]]
-    for i in range(CORNER_SPAN, len(points) - CORNER_SPAN):
-        before, here, after = points[i - CORNER_SPAN], points[i], points[i + CORNER_SPAN]
-        turn = math.atan2(after[1] - here[1], after[0] - here[0]) - math.atan2(here[1] - before[1], here[0] - before[0])
-        if abs((turn + math.pi) % (2 * math.pi) - math.pi) > CORNER_TURN:
-            places.append(travelled[i])
+    places = [0.0, travelled[-1], *corner_places(points, travelled)]
     if nib.dot_hesitation > 0:
         place = rng.expovariate(1 / nib.dot_hesitation)
         while place < travelled[-1]:
             places.append(place)
             place += rng.expovariate(1 / nib.dot_hesitation)
     return sorted(places)
+
+
+def corner_places(points: Sequence[Point], travelled: Sequence[float]) -> list[float]:
+    """Distance along the path of every point where it turns sharply enough to slow the hand."""
+    places = []
+    for i in range(CORNER_SPAN, len(points) - CORNER_SPAN):
+        before, here, after = points[i - CORNER_SPAN], points[i], points[i + CORNER_SPAN]
+        turn = math.atan2(after[1] - here[1], after[0] - here[0]) - math.atan2(here[1] - before[1], here[0] - before[0])
+        if abs((turn + math.pi) % (2 * math.pi) - math.pi) > CORNER_TURN:
+            places.append(travelled[i])
+    return places
 
 
 def gap_at(position: float, slow_places: Sequence[float], nib: Nib) -> float:

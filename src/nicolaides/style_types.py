@@ -55,7 +55,7 @@ class Line:
 
 @dataclass(frozen=True)
 class Nib:
-    kind: str = choice("taper", "chisel", "dots", "round", "taper")
+    kind: str = choice("taper", "chisel", "dots", "round", "taper", "bristle")
     base_width: float = 3.4
     fine_width: float = 1.0  # x base_width on detail >= 0.6 points (eyes, mouth)
     angle: float = 38.0  # chisel only: degrees; thick across it, thin along it
@@ -65,6 +65,13 @@ class Nib:
     dot_gap: tuple[float, float] = (0.8, 4.5)  # dots only: px between touches when slow / at full speed
     dot_speedup: float = 26.0  # dots only: px from a stop (end, corner) until the hand is at full speed
     dot_hesitation: float = 120.0  # dots only: a random slow-down about every this many px; 0 = none
+    bristles: int = 9  # bristle only: thin lines side by side in a line of base_width (fewer in a thinner line)
+    bristle_spread: float = 0.3  # bristle only: at full pressure the bristles fan out this much wider than the line
+    bristle_dryness: float = 0.4  # bristle only: 0 = no bristle ever breaks off, 1 = more gaps than ink
+    bristle_variation: float = 0.35  # bristle only: how unequal the bristles are in width and in how soon they dry
+    # bristle only: px of line one dip of ink lasts before bristles run out; 0 = never. A stroke is one
+    # dip, so keep it 0 in the one-line modes, where a whole subject or picture is one stroke
+    bristle_load: float = 0.0
 
 
 @dataclass(frozen=True)
