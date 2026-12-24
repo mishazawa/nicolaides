@@ -10,6 +10,9 @@ dependencies = [
   "resvg-py>=0.5",    # only nicolaides.png imports it: SVG -> PNG with feTurbulence filters
 ]
 
+[project.optional-dependencies]
+photo = ["mediapipe>=0.10"]   # only nicolaides.photo_joints imports it: `nicolaides joints photo.jpg`
+
 [project.scripts]
 nicolaides = "nicolaides.cli:main"
 nicolaides-mcp = "nicolaides.mcp_server:main"
