@@ -62,8 +62,8 @@ id = "cat"
 kind = "drawing"
 routes = [
   {id = "head", part = "head", points = [[300, 300], [380, 280], [430, 330], [400, 400], [310, 400], [280, 340]]},
-  {id = "ear", part = "head", side = "right", points = [[400, 300], [430, 240], [440, 310]]},
-  {id = "eye", part = "eye", side = "right", spiral = {center = [390, 340], radius = 10}},
+  {id = "ear", part = "head", points = [[400, 300], [430, 240], [440, 310]]},
+  {id = "eye", part = "eye", spiral = {center = [390, 340], radius = 10}},
   {id = "back", part = "body", points = [[300, 400], [260, 520], [280, 640], [420, 640], [430, 520], [400, 400]]},
   {id = "belly", part = "body", points = [[320, 420], [300, 520], [320, 620]]},
 ]
@@ -125,4 +125,9 @@ follows = "cat"   # stays under the feet when a style resizes the body
   creator wants it tighter, lower `"line.blind.drift"` in `[overrides]`, or use `brush-manga`.
 - In one-line styles the pen travels between routes of a drawing and that travel is visible:
   order routes so each starts near where the last ended.
-- Look at the PNG before building on it (the card on the Canvas).
+- A run also prints warnings (a form too small for the style, a travel line that will show,
+  landmarks off the canvas): fix the scene until there are none.
+- Every subject takes `offset = [dx, dy]` and `scale = s`, so a figure can be composed once
+  and placed. A route with `ink = "white"` (and `width`) is a white stroke over the blacks.
+- Look at the PNG before building on it (the card on the Canvas). A crooked line is the
+  style; count fingers, limbs and eyes, and treat a shape you cannot name as an artifact.

@@ -25,19 +25,19 @@ follows = "dog"  # stays under the feet when the style resizes the body
 id = "dog"
 kind = "drawing"
 routes = [
-  # right ear as a loop: side = right droops longer (proportions.asymmetry)
-  {id = "ear_r_out", part = "head", side = "right", points = [[464, 320], [514, 330], [547, 412], [550, 512], [534, 594], [500, 590]]},
-  {id = "ear_r_in", part = "head", side = "right", points = [[500, 590], [482, 500], [472, 410], [466, 322]]},
+  # right ear as a loop, drawn far longer than the left one: that is this dog, not the style
+  {id = "ear_r_out", part = "head", points = [[464, 320], [515, 334], [554, 453], [566, 598], [556, 717], [522, 712]]},
+  {id = "ear_r_in", part = "head", points = [[522, 711], [496, 580], [479, 450], [466, 322]]},
   # head top, then the left ear as a loop (out and back up)
   {id = "head_top", part = "head", points = [[466, 322], [414, 294], [336, 286], [262, 306], [238, 330]]},
   {id = "ear_l_out", part = "head", points = [[238, 330], [196, 344], [170, 420], [176, 500], [204, 550], [236, 546]]},
   {id = "ear_l_in", part = "head", points = [[236, 546], [252, 480], [262, 400], [252, 340]]},
   # left brow and lids, then the small eye
   {id = "eye_l_lids", part = "head", points = [[272, 372, 0.45], [282, 372, 0.45], [306, 361, 0.45], [292, 384, 0.45], [278, 400, 0.45], [292, 386, 0.45], [313, 384, 0.45], [327, 397, 0.45], [322, 416, 0.45], [301, 424, 0.45], [283, 415, 0.45], [296, 402, 0.6]]},
-  {id = "eye_l", part = "eye", side = "left", spiral = {center = [303, 404], radius = 9, turns = 3.5}},
-  # right brow and lids, then the big eye (the style's eye_size_ratio makes it bigger)
+  {id = "eye_l", part = "eye", spiral = {center = [303, 404], radius = 9, turns = 3.5}},
+  # right brow and lids, then the big eye
   {id = "eye_r_lids", part = "head", points = [[340, 376, 0.45], [378, 344, 0.45], [416, 352, 0.45], [432, 386, 0.45], [364, 390, 0.45], [380, 366, 0.45], [410, 362, 0.45], [432, 386, 0.45], [426, 416, 0.45], [393, 433, 0.45], [366, 414, 0.45], [392, 398, 0.6]]},
-  {id = "eye_r", part = "eye", side = "right", spiral = {center = [399, 397], radius = 11, turns = 4}},
+  {id = "eye_r", part = "eye", spiral = {center = [399, 397], radius = 15, turns = 4}},
   # nose loop, crooked mouth, tooth, blush, chin
   {id = "nose_mouth", part = "head", points = [[362, 450, 0.55], [346, 444, 0.55], [330, 452, 0.55], [338, 463, 0.55], [352, 464, 0.55], [362, 450, 0.55], [346, 458, 0.55], [347, 476, 0.55], [331, 489, 0.55], [316, 474, 0.55], [331, 489, 0.55], [347, 478, 0.55], [357, 486, 0.55], [360, 496, 0.55], [364, 486, 0.55], [380, 469, 0.55]]},
   {id = "blush_r", part = "head", points = [[420, 440, 0.7], [412, 454, 0.7], [426, 444, 0.7], [418, 458, 0.7]]},

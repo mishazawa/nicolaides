@@ -12,7 +12,7 @@ them. Two complete examples made this way, to copy and change:
 
 One **head** (crown to chin) is the unit. A standing adult is 7.5 heads tall. Choose the
 head so that a hand, across the palm (0.4 heads), is at least four times the style's
-smallest shape (see the styles table in SKILL.md). On a 700 × 990 canvas a 100 px head gives a full figure. If the
+narrowest fingertip (S; see the styles table in SKILL.md). On a 700 × 990 canvas a 100 px head gives a full figure. If the
 figure must be smaller, draw fewer details, not smaller ones.
 
 ## 2. Place the joints
@@ -51,14 +51,14 @@ Write the joints down, then check before drawing anything:
 
 ## 4. Hands
 
-Decide by the hand's width across the palm on the canvas, against the style's smallest
-shape (S):
+Decide by the hand's width across the palm on the canvas, against the style's narrowest
+fingertip (S):
 
 | Hand width | Draw |
 |---|---|
-| under 4 × S | a mitten: one closed `smooth` shape for the back of the hand and the four fingers, a thumb beside it |
-| 4 to 10 × S | the mitten and thumb, plus two or three short lines between the fingers |
-| over 10 × S (a close-up) | every finger its own subject, listed back to front, each a closed-looking outline with a nail, two short knuckle marks and, in ink styles, a hatched band on the shaded side. Needs white-out (`"occlusion.mode" = "whiteout"`) |
+| under 5 × S | a mitten: one closed `smooth` shape for the back of the hand and the four fingers, a thumb beside it |
+| 5 to 12 × S | the mitten and thumb, plus two or three short lines between the fingers |
+| over 12 × S (a close-up) | every finger its own subject, listed back to front, each a closed-looking outline with a nail, two short knuckle marks and, in ink styles, a hatched band on the shaded side. Needs white-out (`"occlusion.mode" = "whiteout"`) |
 
 Crooked fingers are fine; a wrong number of them is not. Count the fingers in the PNG:
 four and a thumb at most. If the count is off, go one row up in the table.
@@ -140,8 +140,8 @@ bigger head, a shorter body). For a person:
 
 - `part = "head"` for the head and face, `part = "eye"` for the eyes;
 - `part = "body"` for everything else, limbs included, so the figure stays in one piece;
-- put `"proportions.asymmetry" = 0.0` in `[overrides]` (it changes nothing in `book-ink`
-  and `dotted-contour`, which have neutral proportions, and keeps the scene safe in the
-  other two).
 
-Use `part = "limb"` and `side = "right"` only when the style's distortion is wanted there.
+In `book-ink`, `dotted-contour` and `brush-manga` the proportions are neutral and `part`
+changes nothing. In `blind-contour` the head grows, the body shrinks and the whole drawing
+bends: that is the style. For a straighter figure there, put `"proportions.warp" = 0` in
+`[overrides]`.

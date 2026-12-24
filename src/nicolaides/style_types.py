@@ -98,8 +98,8 @@ class Proportions:
     head_lift: float = 0.0  # px the head floats up from the body
     body_scale: tuple[float, float] = (1.0, 1.0)  # x, y
     limb_length: float = 1.0
-    asymmetry: float = 0.0  # side = "right" routes get 1 + asymmetry
-    eye_size_ratio: float = 1.0  # side = "right" eye scaled about its own center
+    warp: float = 0.0  # px: how far a smooth bend of the whole drawing moves its landmarks
+    warp_size: float = 300.0  # px across one bulge of the bend (smaller = more local)
 
 
 @dataclass(frozen=True)
@@ -118,6 +118,15 @@ class Fills:
     screentone_gap: float = 6.0  # px between dots
     screentone_dot: float = 3.2  # px across a dot
     screentone_angle: float = 45.0  # grid rotation, degrees
+
+
+@dataclass(frozen=True)
+class Weights:
+    """[weights]: ink width of the engine's own outlines, x nib.base_width."""
+
+    frame: float | None = None  # None = 0.9 for a frame drawn in one lap, 1.05 for four sides
+    bubble: float = 0.85
+    tone_outline: float = 0.5  # the cut edge of a tone zone, when it is inked
 
 
 @dataclass(frozen=True)
@@ -140,7 +149,12 @@ class Background:
 class Palette:
     paper: str = "#fbfaf6"
     ink: str = "#141414"
-    white: str = "#fbfaf6"  # colour of white-out and shine strokes
+    white: str | None = None  # colour of white-out, shine and white routes; None = the paper
+
+
+def white_color(palette: Palette) -> str:
+    """The colour of white-out, shine strokes and white routes: `palette.white`, else the paper."""
+    return palette.paper if palette.white is None else palette.white
 
 
 @dataclass(frozen=True)
@@ -168,6 +182,7 @@ class Style:
     lettering: Lettering = field(default_factory=Lettering)
     proportions: Proportions = field(default_factory=Proportions)
     fills: Fills = field(default_factory=Fills)
+    weights: Weights = field(default_factory=Weights)
     occlusion: Occlusion = field(default_factory=Occlusion)
     background: Background = field(default_factory=Background)
     palette: Palette = field(default_factory=Palette)

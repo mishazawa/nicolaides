@@ -52,9 +52,10 @@ on the Canvas. Use the commands below for your own looks before that.
    not show every key.
 3. **Plan before any coordinates.** What is in the picture and how big each thing is; then a
    canvas that fits them with about 10% margin, so no half of it stays empty. Check every
-   small thing against the style's smallest shape (table). For a person or an animal, read
+   small thing against the style's limits (table). For a person or an animal, read
    [figures.md](figures.md) first.
-4. **Write the scene** to a `.toml` file. Run `check`, then `render`. Keep each round's
+4. **Write the scene** to a `.toml` file. Run `check --style <id>`, then `render`, and read
+   the warnings both print. Keep each round's
    PNG (`r1.png`, `r2.png`) to compare.
 5. **Look at the PNG** with the Read tool. Go through the checklist below. Never report a
    picture you have not looked at.
@@ -67,15 +68,15 @@ on the Canvas. Use the commands below for your own looks before that.
 
 ## Styles
 
-"Smallest shape" is the size below which a form (a finger, an eye, a button) loses its shape
-in that style unless its landmarks carry `detail = 1.0`.
+`nicolaides style <id>` (or `get_style`) ends with a `Limits:` line: read the numbers from
+there, they follow the style's settings. For the built-ins:
 
-| Style | Look | Pen | Line width | Smallest shape | `part` / `side` |
+| Style | Look | Pen | Line width | Smallest closed shape | Narrowest fingertip or gap |
 |---|---|---|---|---|---|
-| `book-ink` | bold calm contour, one or two solid blacks, short hatching | lifts between routes | 4.9 px | 7 px | do nothing |
-| `dotted-contour` | bare outline in dots, no blacks | lifts between routes | 1.9 px | 4 px | do nothing |
-| `brush-manga` | loose brush, scribbled blacks, wind-line background, white-out | lifts between routes | 3.4 px | 14 px | right side 30% longer, right eye bigger |
-| `blind-contour` | one wandering line per subject, proportions swim on purpose | never lifts inside a subject | 3.6 px | 4 px, and it drifts | big head, small body, right side 45% longer |
+| `book-ink` | bold calm contour, one or two solid blacks, short hatching | lifts between routes | 4.9 px | 15 px | 7 px |
+| `dotted-contour` | bare outline in dots, no blacks | lifts between routes | 1.9 px | 6 px | 3 px |
+| `brush-manga` | loose brush, scribbled blacks, wind-line background, white-out | lifts between routes | 3.4 px | 14 px | 7 px |
+| `blind-contour` | one wandering line per subject; the whole drawing bends and drifts on purpose | never lifts inside a subject | 3.6 px | 11 px | 5 px |
 
 For a clean, readable figure use `book-ink`. `brush-manga` is loose and `blind-contour` is
 wrong on purpose: say so before the user reads the looseness as a mistake. A style's don't
@@ -88,18 +89,25 @@ ground stroke instead).
   round form. A turn sharper than 75° stays a corner even then: a round shoulder or knee
   needs four or five points around the bend, not three.
 - **Small forms need `detail`.** `[x, y, 0.7]` for a face's marks; `[x, y, 1.0]` for a form
-  under twice the style's smallest shape (fingers, a thumb, a buckle): the hand then slows
-  down and looks at the paper. Without it small forms come out as knots. In `book-ink`,
+  near the style's limits (fingers, a thumb, a buckle): the hand then looks at the paper
+  and does not drift. The hand slows down for small forms by itself, but under the limits
+  even that gives a knot. In `book-ink`,
   `detail >= 0.6` also draws a thinner line, so keep a form's outer contour (a hand's
   outline, a profile's nose) at `0.5` when it is big enough, and use `1.0` only inside it.
 - **Keep parallel lines apart.** Two lines closer than 2.5 × the line width merge into one
   blot (a seat and a thigh on it, two shoes side by side). Move one, or drop one.
 - **Do not make a thing smaller than the style can draw.** Enlarge the figure, crop closer,
   or simplify the form (a hand as a mitten, an eye as one lid line).
-- **`side = "right"` droops.** A route with a `part` and `side = "right"` is stretched by the
-  style's `proportions.asymmetry` (30% in `brush-manga`, 45% in `blind-contour`): right for a
-  dog's ear, wrong for a leg. For a person put `"proportions.asymmetry" = 0.0` in
-  `[overrides]`, or leave `side` off the limbs.
+- **A part that should be bigger is drawn bigger.** Styles bend a whole drawing
+  (`blind-contour` swims on purpose) but never single out one part. A long ear or a big eye
+  is your landmarks.
+- **Read the warnings.** `check --style <id>` and every render list what will not draw well:
+  a form too small for the style, a travel line that will show, landmarks off the canvas.
+  Fix the scene until there are none, or you can say why one stays.
+- **Compose once, place with `offset` and `scale`.** Every subject takes them. Build a figure
+  in its own coordinates, then move or resize it with these keys, not by rewriting numbers.
+- **Light on black is a white route**: `{id = "ray", ink = "white", width = 14, points = [...]}`
+  is drawn over the drawing's blacks (a ray, a scratch, a white strand).
 - **One-line styles show the travel.** In `blind-contour` the pen travels visibly from the
   end of one route to the start of the next. Order the routes as one walk around the figure,
   each starting where the last one ended. A route listed out of order draws a line across
@@ -116,9 +124,10 @@ ground stroke instead).
 
   [seated.toml](seated.toml) shows all three. Without overlap, just stop a line where
   another form would hide it.
-- **In styles that bend proportions, keep a figure in one subject.** `part` transforms are
-  worked out per subject, so in `blind-contour` an arm that is its own subject drifts away
-  from its body. There, draw the figure as one subject and leave the overlap visible.
+- **In styles that bend proportions, keep a figure in one subject.** `part` transforms and
+  the warp are worked out per subject, so in `blind-contour` an arm that is its own subject
+  drifts away from its body. There, draw the figure as one subject and leave the overlap
+  visible.
 - **Grey is a fill**, never a zigzag route: `hatching` or `screentone` between two routes or
   in an `area`.
 - **Lettering is Latin only**: `A–Z 0–9 . , ! ? ' - :` and `♥`. Another character fails the
@@ -152,8 +161,8 @@ seed. Where an artifact comes from:
 
 | You see | Cause | Fix |
 |---|---|---|
-| a knot or blot where a small form should be | the form is under the style's smallest shape | `detail = 1.0` on its landmarks, or make it bigger or simpler |
+| a knot or blot where a small form should be | the form is under the style's limits (a warning says so) | make it bigger or simpler; `detail = 1.0` on its landmarks |
 | an extra finger, limb or stripe | a travel line (one-line styles), or a route that doubles back | reorder the routes; split the route in two |
 | a shape inside another shape | a hidden line was drawn, or nothing covers it | stop the line; white-out and `cover` |
-| one leg or arm longer than the other | `side = "right"` with `proportions.asymmetry` | `"proportions.asymmetry" = 0.0` |
+| the whole figure leans or swells | the style's `proportions.warp` (in `blind-contour`, on purpose) | `"proportions.warp" = 0` in `[overrides]`, or another style |
 | a part floating away from the body | a `part` that the style moves apart from the rest | `part = "body"` for everything below the neck |

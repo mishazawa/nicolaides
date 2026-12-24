@@ -18,6 +18,11 @@ name the place and suggest a fix.
 ## Subjects
 
 Every subject has a unique `id` and a `kind`: `drawing`, `frame`, `bubble`, `text`, `shadow` or `tone`.
+
+Every kind also takes `offset = [dx, dy]` and `scale = s`: the subject's coordinates are
+multiplied by `scale`, then moved by `offset`. Compose a figure in its own coordinates (say
+from `[0, 0]`), then place and size it with these two keys instead of rewriting its numbers.
+Sizes in px (a shadow's `width`, a text's `size`) scale too; a fill's `gap` and `dot` do not.
 The id `background` is reserved (the style's background marks are drawn under that name).
 
 **Draw order** comes from the style's `continuity.subjects_order` (a list of kinds, e.g.
@@ -50,8 +55,13 @@ of `points`, `spiral`, `zigzag`:
   routes are scaled about the center of all head routes (plus tilt and lift), `body` from
   its top center, `limb` stretched in y by `limb_length`; `eye` moves with the head. No
   `part` = no transform.
-- `side = "left" | "right"`: `right` gets `1 + asymmetry` (one ear longer than the other);
-  the `right` eye is also scaled by `eye_size_ratio`.
+  A style with `proportions.warp` also bends the whole drawing smoothly (all routes, with a
+  part or not): sizes and angles swim, lines that met still meet. If one part should be
+  bigger or longer in this picture (an ear, an eye), draw it that way in the landmarks.
+- `ink = "white"`: the route is drawn in the style's white instead of ink, as its own
+  stroke, on top of the drawing's fills and lines: a ray of light cut into a solid black, a
+  scratch, a white strand of hair. `width = 14` sets its width in px (default: the style's
+  nib width). It is never part of a one line and is not counted in `data-lines`.
 - `draw = false`: the route is not inked. Use it for a zone that only bounds a fill
   (`area`, below): the hand still runs along it, so the zone's edge wobbles like a cut, but
   no line shows. It is left out of the one-line routing, and it hides what is behind it
@@ -192,6 +202,20 @@ cross = true
 points = [[450, 80], [620, 100], [640, 260], [470, 280]]
 ```
 
+## Warnings
+
+`nicolaides check scene.toml --style <id>` and every render also report what is valid but
+will not draw well in that style:
+
+- a closed form or a U-turn (a fingertip, the gap between two fingers) smaller than the
+  style can draw: it closes into a blot or a knot;
+- in a one-line style, a long travel from the end of one route to the start of the next:
+  that line shows and reads as something extra;
+- landmarks outside the canvas.
+
+Each names the subject and the route. `nicolaides style <id>` prints the style's limits in
+px. Fix the scene until a render reports no warnings, or you know why one stays.
+
 ## Output
 
 The SVG has one `<g data-subject data-kind data-lines>` per subject, in draw order, after a
@@ -236,8 +260,8 @@ id = "cat"
 kind = "drawing"
 routes = [
   {id = "head", part = "head", points = [[300, 300], [380, 280], [430, 330], [400, 400], [310, 400], [280, 340]]},
-  {id = "ear", part = "head", side = "right", points = [[400, 300], [430, 240], [440, 310]]},
-  {id = "eye", part = "eye", side = "right", spiral = {center = [390, 340], radius = 10}},
+  {id = "ear", part = "head", points = [[400, 300], [430, 240], [440, 310]]},
+  {id = "eye", part = "eye", spiral = {center = [390, 340], radius = 10}},
   {id = "back", part = "body", points = [[300, 400], [260, 520], [280, 640], [420, 640], [430, 520], [400, 400]]},
   {id = "belly", part = "body", points = [[320, 420], [300, 520], [320, 620]]},
 ]

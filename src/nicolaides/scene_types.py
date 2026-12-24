@@ -15,8 +15,9 @@ class Route:
     id: str
     points: tuple[Landmark, ...]
     part: str | None = None  # head | body | limb | eye  (which proportion transform applies)
-    side: str | None = None  # left | right  (right gets 1 + asymmetry; right eye x eye_size_ratio)
     draw: bool = True  # False: not inked (a zone used only as a fill `area`)
+    ink: str = "black"  # black | white. White: drawn last, in palette.white, over the fills
+    width: float | None = None  # px; None = the style's nib.base_width
 
 
 @dataclass(frozen=True)

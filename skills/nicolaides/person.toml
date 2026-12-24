@@ -1,6 +1,7 @@
 # A standing person, front view: the worked example for figures.md.
 # Built joints first (head = 100 px, figure = 7.5 heads), then contours around the joints.
 #   nicolaides render person.toml --style book-ink -o person.png
+# Routes are ordered for a pen that lifts. For a one-line style, reorder them as one walk.
 # Joints:  chin 200 | shoulders y 240, x 278 / 422 | elbows y 372 | wrists y 484
 #          hips y 470 | crotch y 505 | knees y 660 | ankles y 832 | soles y 852
 
@@ -10,7 +11,6 @@ seed = 4
 size = [700, 990]
 
 [overrides]
-"proportions.asymmetry" = 0.0      # a person's right side must not droop like a dog's ear
 "background.kind" = "none"
 
 [[subjects]]
@@ -24,8 +24,8 @@ routes = [
   # face: a few marks, all fine work
   {id = "brow_l", part = "head", points = [[324, 146, 0.7], [340, 143, 0.7]]},
   {id = "brow_r", part = "head", points = [[360, 143, 0.7], [376, 146, 0.7]]},
-  {id = "eye_l", part = "eye", side = "left", points = [[326, 155, 0.8], [333, 152, 0.8], [340, 155, 0.8]]},
-  {id = "eye_r", part = "eye", side = "right", points = [[360, 155, 0.8], [367, 152, 0.8], [374, 155, 0.8]]},
+  {id = "eye_l", part = "eye", points = [[326, 155, 0.8], [333, 152, 0.8], [340, 155, 0.8]]},
+  {id = "eye_r", part = "eye", points = [[360, 155, 0.8], [367, 152, 0.8], [374, 155, 0.8]]},
   {id = "nose", part = "head", points = [[350, 158, 0.7], [347, 172, 0.7], [354, 174, 0.7]]},
   {id = "mouth", part = "head", points = [[338, 186, 0.7], [350, 189, 0.7], [362, 186, 0.7]]},
   # neck, then the shirt: shoulder -> sleeve hem -> side -> hem, each side top to bottom

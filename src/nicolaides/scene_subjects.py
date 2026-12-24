@@ -26,7 +26,7 @@ from .scene_values import (
 from .smooth_curve import smooth_landmarks
 
 PARTS = ("head", "body", "limb", "eye")
-SIDES = ("left", "right")
+INKS = ("black", "white")
 ALIGNS = ("center", "left")
 FILL_KINDS = ("scribble", "hatching", "screentone")
 FILL_KEYS = {
@@ -63,7 +63,14 @@ def parse_cover(value: Any, path: str, route_ids: list[str]) -> tuple[str, ...]:
 def parse_route(value: Any, path: str) -> Route:
     """A route with `points`, or one helper (`spiral` / `zigzag`) expanded to landmarks."""
     table = as_table(value, path)
-    check_keys(table, ("id", "points", "spiral", "zigzag", "part", "side", "draw", "smooth"), ("id",), path)
+    if "side" in table:
+        raise SceneError(
+            f"{path}.side: this key was removed. Styles no longer stretch the right side of a "
+            "drawing; put the difference into the landmarks themselves"
+        )
+    check_keys(
+        table, ("id", "points", "spiral", "zigzag", "part", "draw", "smooth", "ink", "width"), ("id",), path
+    )
     route_id = as_string(table["id"], f"{path}.id")
     path = f'{path} "{route_id}"'
     sources = [key for key in ("points", "spiral", "zigzag") if key in table]
@@ -81,9 +88,10 @@ def parse_route(value: Any, path: str) -> Route:
     if as_bool(table.get("smooth", False), f"{path}.smooth"):
         points = smooth_landmarks(points)
     part = as_choice(table["part"], PARTS, f"{path}.part") if "part" in table else None
-    side = as_choice(table["side"], SIDES, f"{path}.side") if "side" in table else None
     draw = as_bool(table.get("draw", True), f"{path}.draw")
-    return Route(id=route_id, points=points, part=part, side=side, draw=draw)
+    ink = as_choice(table.get("ink", "black"), INKS, f"{path}.ink")
+    width = as_positive(table["width"], f"{path}.width") if "width" in table else None
+    return Route(id=route_id, points=points, part=part, draw=draw, ink=ink, width=width)
 
 
 def parse_spiral(value: Any, path: str) -> tuple[Landmark, ...]:

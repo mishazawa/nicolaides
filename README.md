@@ -107,9 +107,10 @@ Each style has two parts:
 | `[nib]`, `[pressure]` | Thick and thin: chisel, taper, round or dots nib, nib angle, width range, pressure swells; `fine_width` makes the line thinner (or thicker) on fine work such as eyes and mouths. The `dots` nib leaves separate touches: `dot_gap` is the space between them (at a stop, at full speed), `dot_speedup` how far from a stop the hand reaches full speed, `dot_hesitation` how often it slows down for no reason |
 | `[continuity]` | When the pen may lift: one line for the whole picture, one per subject, or free (then it also lifts where a route doubles back). Also the draw order by subject kind |
 | `[lettering]` | Text, which is always legible even in blind styles |
-| `[proportions]` | How far proportions may break: head and body scale, tilt, asymmetry |
+| `[proportions]` | How far proportions may break: head and body scale, tilt, lift, and `warp`: one smooth bend of the whole drawing (`warp` px far, in bulges `warp_size` px across), so sizes and angles swim while every line still meets the lines it met. A style never singles out one part; what makes one picture's ear longer belongs in that scene's landmarks |
+| `[weights]` | Ink width of the engine's own outlines, × `nib.base_width`: `frame`, `bubble`, `tone_outline` |
 | `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows; hatching and dot screentone inside a region (`hatching`, `hatching_gap`, `hatching_angle`, `hatching_width`, `screentone`, `screentone_gap`, `screentone_dot`, `screentone_angle`: the defaults for a drawing's `hatching` / `screentone` fills, `"none"` turns a kind off); white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other); a background of wind lines, hatching or screentone, optionally only inside `background.box` |
-| `[palette]`, `[texture]`, `[output]` | Paper, ink, edge roughness, dry-brush gaps, size |
+| `[palette]`, `[texture]`, `[output]` | Paper, ink, the white of white-out and white routes (the paper colour unless `white` is set), edge roughness, dry-brush gaps, size. With `ink_edge_roughness` and `ink_breakup` both 0 the ink filter is left out, which renders several times faster |
 
 ## Styles
 

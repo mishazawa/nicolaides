@@ -81,6 +81,19 @@ Goal: a human opens any file and edits it without learning a framework.
   exactly those in `src/nicolaides/styles/*.toml` (schema: `style_types.py`), and every key must actually affect the render. If you
   change what a key means, update README.
 - **Validation:** unknown key → error with a `difflib` suggestion; wrong type → error.
+- **Warnings** (`lint.py`): what is valid but will not draw well in a style (a form under
+  the style's smallest shape, a long travel in a one-line style, landmarks off the canvas).
+  `check --style`, the render summary and the MCP report all print them; `nicolaides style`
+  prints the limits. They never stop a render.
+- **No style key for one example's feature.** A key must be a mechanism that makes sense
+  for any drawing. What makes one picture's ear longer goes into that scene's landmarks
+  (the old `side = "right"` + `proportions.asymmetry` was removed for this reason).
+- **The hand slows down on short hops** (`hand.short_hop_factor`): next to a landmark closer
+  than a few turning radii it shortens its stride, turns tighter and misses less, so a small
+  form is drawn as a form instead of a loop.
+- **`palette.white`** defaults to the paper colour (`style_types.white_color`).
+- **The ink filter is left off** when `texture.ink_edge_roughness` and `ink_breakup` are
+  both 0 (it costs by canvas area even at zero strength; pixels differ only by rounding).
 - **Per-subject RNG:** `random.Random(f"{seed}:{id}")`, so editing one subject doesn't reshuffle others.
 - **SVG output** carries `data-subject`, `data-kind` and `data-lines` per subject (tests use
   these to check one-line-per-subject), after a `background` group (the id is reserved).
@@ -141,16 +154,20 @@ Goal: a human opens any file and edits it without learning a framework.
   the style; a scene changes or disables it with `[overrides]` (`"background.kind" = "none"`).
 - `[[subjects]]` drawn in `continuity.subjects_order`, file order within a kind; `id`, `kind` = `drawing | frame | bubble | text | shadow | tone`.
 - `drawing.routes`: `id`, `points` as `[x, y]` or `[x, y, detail]`, `part` (`head|body|limb|eye`),
-  `side`; helpers `spiral`, `zigzag`.
+  helpers `spiral`, `zigzag`.
   `fills = [{kind = "scribble" | "hatching" | "screentone", between = [route_a, route_b], ...}]`:
   scribble is a solid black (skipped when `fills.solid_black = "none"`); hatching takes
   `angle`, `gap`, `cross`; screentone `angle`, `gap`, `dot`, `fade` (skipped when
   `fills.hatching` / `fills.screentone` is `"none"`).
 - `bubble`: `box`, `tail`, `text`; outline + tail is one route, text centered.
 - `[proportions]` applied per part as in `oneline2.py`: `head` scaled about its center (+ tilt, lift),
-  `body` from its top center, `limb` stretched in y by `limb_length`, and `side = "right"` gets
-  `1 + asymmetry`. `eye` moves with the head; the `side = "right"` eye is also scaled about its
-  own center by `eye_size_ratio`.
+  `body` from its top center, `limb` stretched in y by `limb_length`, `eye` moves with the head.
+  Then `warp`: one smooth displacement of the whole drawing (random per drawing, RNG key
+  `"{seed}:{id}:warp"`), so proportions swim and nothing comes apart. Proportions are applied
+  once, in `compose_scene` (`with_proportions`), before anything is drawn from the routes.
+- Every subject takes `offset` and `scale` (`placement.py`, applied at parse time).
+- A route with `ink = "white"` (+ `width`) is its own stroke in the white colour, on top of
+  the drawing's fills and lines, never in a one line, not counted in `data-lines`.
 - `shadow`: `points` (a center line) and `width`; filled along it with the `fills.shadow`
   pattern (`zigzag` or `scribble`, both hand routes); skipped when `fills.shadow = "none"`.
   `follows = "<drawing id>"` moves and stretches it with that drawing's feet as the style's

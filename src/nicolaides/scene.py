@@ -12,11 +12,13 @@ from typing import Any
 from .errors import SceneError, StyleError
 from .scene_subjects import SUBJECT_PARSERS, check_unique
 from .scene_types import Box, Drawing, Frame, Scene, Shadow, Subject
-from .scene_values import as_choice, as_int, as_list, as_string, as_table, check_keys
+from .placement import place_subject
+from .scene_values import as_choice, as_int, as_list, as_point, as_positive, as_string, as_table, check_keys
 from .style import apply_overrides, flatten_overrides
 from .style_types import SCENE_KINDS, Style
 
 HEADER_KEYS = ("style", "seed", "canvas", "overrides", "subjects")
+PLACEMENT_KEYS = ("offset", "scale")  # every subject kind takes them (placement.py)
 RESERVED_ID = "background"  # the SVG group of the style's background marks
 FRAME_MARGIN = 42.0  # px between the canvas edge and a frame without a box
 
@@ -104,7 +106,10 @@ def parse_subject(value: Any, index: int) -> Subject:
         raise SceneError(f'{path}.id: "{RESERVED_ID}" is reserved for the style\'s background; pick another id')
     path = f'{path} "{subject_id}"'
     kind = as_choice(table["kind"], SCENE_KINDS, f"{path}.kind")
-    return SUBJECT_PARSERS[kind](table, path)
+    offset = as_point(table["offset"], f"{path}.offset") if "offset" in table else (0.0, 0.0)
+    scale = as_positive(table["scale"], f"{path}.scale") if "scale" in table else 1.0
+    own_keys = {key: value for key, value in table.items() if key not in PLACEMENT_KEYS}
+    return place_subject(SUBJECT_PARSERS[kind](own_keys, path), offset, scale)
 
 
 def canvas_size(scene: Scene, style: Style) -> tuple[int, int]:

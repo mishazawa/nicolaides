@@ -7,6 +7,7 @@ from typing import Any
 from .base_types import SubjectInk
 from .compose import compose_scene
 from .errors import StyleError
+from .lint import scene_warnings
 from .png import PngBackendError, svg_to_png
 from .scene import canvas_size
 from .scene_types import Scene
@@ -26,6 +27,7 @@ class RenderResult:
     style: Style  # the style actually used, overrides applied
     png_scale: float
     png_error: str | None = None  # why png is None although "png" was asked for
+    warnings: tuple[str, ...] = ()  # what will not draw well in this style (lint.py)
 
 
 def render(
@@ -68,6 +70,7 @@ def render(
         style=used_style,
         png_scale=scale,
         png_error=png_error,
+        warnings=tuple(scene_warnings(scene, used_style)),
     )
 
 
@@ -120,4 +123,5 @@ def summary(result: RenderResult) -> str:
         lines.append(f"  {subject.id} ({subject.kind}): {subject.lines}")
     if result.png_error:
         lines.append(f"no PNG: {result.png_error}")
+    lines += [f"warning: {warning}" for warning in result.warnings]
     return "\n".join(lines)

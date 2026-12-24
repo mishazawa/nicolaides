@@ -10,6 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import Image, MCPServer
 
 from .errors import StyleError
+from .lint import limits_text
 from .png import PngBackendError, svg_to_png
 from .render import RenderResult, render, summary
 from .scene import parse_scene, scene_format_doc
@@ -48,7 +49,14 @@ Rules for composing a scene:
   screentone or hatching outlined by hand (points; pattern, fade, outline): grey anywhere,
   like cut tone film. "background.box" in [overrides] keeps the background inside a box
   (e.g. an empty caption zone).
-- Use part = head/body/limb/eye and side = left/right so the style's proportions apply.
+- Use part = head/body/limb/eye so the style's proportions apply. If one part should be
+  bigger in this picture, draw it bigger: styles do not single out a part.
+- Every subject takes offset = [dx, dy] and scale = s: compose it in its own coordinates,
+  then place it. A route with ink = "white" (and width) is a white stroke over the fills.
+- The report lists warnings (a form too small for the style, a travel line that will show,
+  landmarks off the canvas). Fix the scene until there are none. get_style gives the limits.
+- Look at the picture and count what you see (fingers, limbs, eyes). A loose or crooked
+  line is the style; a shape you cannot name is an artifact: find the route that made it.
 - Lettering: A-Z 0-9 . , ! ? ' - : and the heart; lowercase is drawn as uppercase.
 - Coordinates are px in the canvas (default 700x990), x right, y down.
 """
@@ -72,7 +80,7 @@ def get_style(name: str) -> str:
         source = style_source(name)
     except StyleError as exc:
         return f"Error: {exc}"
-    return f"{style_prompt_text(style)}\n--- style TOML ---\n{source}"
+    return f"{style_prompt_text(style)}\n{limits_text(style)}\n\n--- style TOML ---\n{source}"
 
 
 def scene_format() -> str:

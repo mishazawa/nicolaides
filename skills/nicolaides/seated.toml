@@ -14,7 +14,6 @@ seed = 7
 size = [790, 730]
 
 [overrides]
-"proportions.asymmetry" = 0.0
 "occlusion.mode" = "whiteout"
 
 # ── chair, behind everything ────────────────────────────────────────────────
