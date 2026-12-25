@@ -35,8 +35,11 @@ SHINE_LENGTH = (22.0, 32.0)
 SHINE_AT = 0.3  # how far along the band the shine sits
 
 # whiteout: rows of white strokes over a silhouette
-WHITEOUT_HAND = dict(step=3.0, noise=0.005, landmark_error=0.3, overshoot=(0.0, 0.0), blind=False)
+COAT_HAND = dict(step=1.2, steer=0.5, max_turn=0.9, noise=0.002, landmark_error=0.15, overshoot=(0.0, 0.0), blind=False)
+COAT_THIN = 5  # a coat stroke is nearly straight: every 5th point of it is enough
 WHITEOUT_PRESSURE = Pressure(range=(0.95, 1.0), change_chance=1.0, smoothing=0.04)
+COAT_LEAD = 8.0  # px a coat stroke starts before its span and runs on after it
+COAT_TAPER = (0.0, 0.0)  # full width to the very end
 WHITEOUT_BAND = 1.3  # contour points within row × this of a row count for that row
 
 # shadows
@@ -165,7 +168,6 @@ def whiteout(
         return []
     row = occlusion.whiteout_row
     stroke_width = 2 * row if width is None else width
-    nib = Nib(kind="taper", base_width=stroke_width, end_taper=(0.02, 0.02))
     ys = [p[1] for p in points]
     paths: list[InkPath] = []
     y = min(ys) + 2
@@ -173,11 +175,48 @@ def whiteout(
         band = [p[0] for p in points if abs(p[1] - y) < row * WHITEOUT_BAND]
         if len(band) >= 2 and max(band) - min(band) > 2 * inset + 2:
             x0, x1 = min(band) + inset, max(band) - inset
-            marks = landmarks_from_points([(x0, y), (x1, y + rng.uniform(-1, 1))])
-            stroke = hand_path(marks, line, rng, **WHITEOUT_HAND)
-            paths += ink_line(stroke, nib, WHITEOUT_PRESSURE, paper_color, rng)
+            paths += coat_stroke((x0, y), (x1, y + rng.uniform(-1, 1)), stroke_width, paper_color, line, rng)
         y += row
     return paths
+
+
+def coat_stroke(
+    start: Point, end: Point, width: float, color: str, line: Line, rng: random.Random
+) -> list[InkPath]:
+    """One stroke of an even coat, from `start` right to `end`, full width all the way.
+
+    A hand settles into its direction over the first px and stops a little short of where it
+    aims, which leaves gaps and a ragged edge in a coat. So it sets off before `start`, aims
+    past `end`, and only the part between the two is painted.
+    """
+    slope = (end[1] - start[1]) / (end[0] - start[0])
+    marks = landmarks_from_points(
+        [(start[0] - COAT_LEAD, start[1] - COAT_LEAD * slope), (end[0] + COAT_LEAD, end[1] + COAT_LEAD * slope)]
+    )
+    drawn = cut_to_span(thinned(hand_path(marks, line, rng, **COAT_HAND)), start[0], end[0])
+    nib = Nib(kind="round", base_width=width)
+    return ink_line(drawn, nib, WHITEOUT_PRESSURE, color, rng, end_taper=COAT_TAPER)
+
+
+def thinned(points: Sequence[Point]) -> list[Point]:
+    """Every `COAT_THIN`th point and the last one."""
+    return [*points[:-1:COAT_THIN], points[-1]]
+
+
+def cut_to_span(points: Sequence[Point], x0: float, x1: float) -> list[Point]:
+    """The part of a left-to-right path between `x0` and `x1`, ending exactly there."""
+    kept: list[Point] = []
+    for a, b in zip(points, points[1:]):
+        if b[0] <= a[0] or b[0] <= x0 or a[0] >= x1:
+            continue
+        if not kept:
+            kept.append(point_at_x(a, b, max(a[0], x0)))
+        kept.append(point_at_x(a, b, min(b[0], x1)))
+    return kept
+
+
+def point_at_x(a: Point, b: Point, x: float) -> Point:
+    return (x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]))
 
 
 def shadow_marks(

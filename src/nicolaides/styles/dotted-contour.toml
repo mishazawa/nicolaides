@@ -60,6 +60,8 @@ shadow = "zigzag"          # only when a scene asks for one
 solid_black = "none"
 hatching = "none"
 screentone = "none"
+flat = "none"
+glitter = "none"
 
 [occlusion]
 mode = "none"

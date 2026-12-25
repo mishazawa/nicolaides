@@ -92,6 +92,8 @@ screentone = "dots"        # dots | none
 screentone_gap = 7         # px between dots
 screentone_dot = 3.0       # px across a dot
 screentone_angle = 45      # grid rotation, degrees
+flat = "none"              # no coats of colour: strokes | none
+glitter = "none"           # flecks | none
 
 [occlusion]
 mode = "none"              # transparent overlaps are part of the look here

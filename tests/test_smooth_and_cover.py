@@ -10,7 +10,7 @@ from nicolaides.compose import compose_scene
 from nicolaides.errors import SceneError
 from nicolaides.hand import aimed_targets
 from nicolaides.ink import ink_line
-from nicolaides.outline_cover import cover_outline
+from nicolaides.outline_cover import coat_outline
 from nicolaides.proportions import transform_routes
 from nicolaides.region_fills import band_between, inside, outline_halves
 from nicolaides.scene import parse_scene
@@ -92,7 +92,7 @@ def test_an_arch_does_not_hide_what_is_under_it(mode):
 def test_white_covers_the_inside():
     outline = [(100 + 60 * math.cos(k / 20), 100 + 60 * math.sin(k / 20)) for k in range(126)]
     style = style_with(occlusion__mode="whiteout")
-    paths = cover_outline(outline, style.occlusion, "#fff", style.line, random.Random(1))
+    paths = coat_outline(outline, style.occlusion.whiteout_row, "#fff", style.line, random.Random(1))
     bands = [band_between(*outline_halves(path.points)) for path in paths]
     for x in range(50, 151, 5):
         for y in range(50, 151, 5):

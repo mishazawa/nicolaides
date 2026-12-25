@@ -40,6 +40,8 @@ Composing:
   would go, each route starting near where the last one ended. smooth = true for a round
   form; detail >= 0.6 for fine work (eyes, a mouth).
 - Subjects are drawn back to front; later covers earlier.
+- Colour: flat fills and routes with ink = "spot" use the style's one extra colour, if it
+  has one (tattoo-flash); glitter is a fill too.
 - Grey is a fill (hatching or screentone) or a tone subject, never a zigzag route.
 - A part that should be bigger is drawn bigger: styles bend a whole drawing, not one part.
 - Lettering: A-Z 0-9 . , ! ? ' - : and the heart; lowercase is drawn as uppercase.

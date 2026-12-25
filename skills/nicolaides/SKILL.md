@@ -1,6 +1,6 @@
 ---
 name: nicolaides
-description: Draw a picture with the Nicolaïdes engine, a simulated hand that inks a scene TOML into a PNG. Use when the user says "draw it with Nicolaides", "нарисуй Николаидесом", "нарисуй в Николаидесе", "нарисуй сам" in a project that uses it, asks for a hand-drawn line drawing, a blind contour, an ink or manga panel, drawn lettering, or names a style (blind-contour, brush-manga, dotted-contour, book-ink, dry-brush). Not for photoreal or colour images.
+description: Draw a picture with the Nicolaïdes engine, a simulated hand that inks a scene TOML into a PNG. Use when the user says "draw it with Nicolaides", "нарисуй Николаидесом", "нарисуй в Николаидесе", "нарисуй сам" in a project that uses it, asks for a hand-drawn line drawing, a blind contour, an ink or manga panel, drawn lettering, or names a style (blind-contour, brush-manga, dotted-contour, book-ink, dry-brush, tattoo-flash). Not for photoreal or full-colour images.
 ---
 
 # Drawing with Nicolaïdes
@@ -13,7 +13,7 @@ numbers (shift, scale, mirror) is fine; drawing code of your own (PIL, matplotli
 hand-written SVG), an image generator, a change to the engine's code for one picture, or a
 description in place of a picture is not this task.
 
-If the engine cannot do what was asked (colour, Cyrillic lettering, a photo look), say so in
+If the engine cannot do what was asked (full colour, Cyrillic lettering, a photo look), say so in
 one line and draw the nearest thing it can do.
 
 ## Run the engine
@@ -76,6 +76,7 @@ The `Limits:` line of `nicolaides style <id>` has the numbers for any style. The
 | `brush-manga` | loose brush, scribbled blacks, wind-line background, white-out | lifts between routes | 3.4 px | 14 px | 7 px |
 | `blind-contour` | one wandering line per subject; the whole drawing bends and drifts on purpose | never lifts inside a subject | 3.6 px | 11 px | 5 px |
 | `dry-brush` | a wide half-dry brush: streaks of bristles, dry gaps, ragged ends | lifts between routes | 10 px | 30 px | 15 px |
+| `tattoo-flash` | separate designs on cream paper: clean line, one spot colour (pink), silver glitter, flat blacks, white-out | lifts between routes | 3.4 px | 10 px | 5 px |
 
 - For a clean, readable figure use `book-ink`.
 - `brush-manga` is loose and `blind-contour` is wrong on purpose: say so before the user
@@ -83,6 +84,10 @@ The `Limits:` line of `nicolaides style <id>` has the numbers for any style. The
 - `dry-brush` is for what is made of strands (hair, fur, grass, cloth). Draw big, with few
   routes: one long `smooth` route per lock, several side by side for a mass, a `zigzag` for
   a tuft. Landmarks with `detail >= 0.6` come out as a thin solid line (eyes, a mouth).
+- `tattoo-flash` is the only one with colour. Every design needs a closed silhouette in
+  `cover`, or the cream paper shows through it. Closed eyes, blacks and pink parts are
+  `flat` fills with `area`; big soft masses are `glitter`. Worked example:
+  `examples/flash.toml` in the nicolaides repo.
 
 ## Composing rules
 

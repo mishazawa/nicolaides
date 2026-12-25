@@ -12,7 +12,7 @@ free, nothing leaves the computer, the same scene and seed give the same picture
   says, where the character stands).
 
 Not for photoreal or painted stills (use the director's image generation), and not for
-anything that needs colour: the ink is black on white.
+full colour: the ink is black on white (`tattoo-flash` adds one pink and silver glitter).
 
 ## How
 
@@ -29,8 +29,9 @@ reminiscor-director plugin run nicolaides draw --scene panel.toml --style blind-
 - `--style`: `book-ink` (old book illustration: bold calm contour, a few solid blacks,
   short hatching), `brush-manga` (brush ink, scribbled blacks, wind-line background),
   `blind-contour` (one continuous wandering line, proportions swim on purpose),
-  `dotted-contour` (a bare outline in dots) or `dry-brush` (a wide half-dry brush: hair,
-  fur, grass). Without it: the scene's `style`, else the `default_style` setting.
+  `dotted-contour` (a bare outline in dots), `dry-brush` (a wide half-dry brush: hair,
+  fur, grass) or `tattoo-flash` (a flash sheet on cream paper: clean line, one pink, silver
+  glitter). Without it: the scene's `style`, else the `default_style` setting.
 - `--style-file my-style.toml`: a style of the creator's own, in the same format as the
   built-ins (wins over `--style`).
 - `--seed N`: another take of the same scene. Change the seed, not the landmarks, when the
@@ -82,7 +83,7 @@ routes = [
 ]
 ```
 
-Worked examples: `examples/dog.toml`, `skills/nicolaides/figure.toml`.
+Worked examples: `examples/dog.toml`, `examples/flash.toml` (colour and glitter), `skills/nicolaides/figure.toml`.
 
 ## Settings (`plugin config nicolaides`)
 

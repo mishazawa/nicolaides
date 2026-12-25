@@ -20,7 +20,7 @@ line work, lettering; the `one_line` mode) → `svg_document.py` → `png.py`. `
 uses `figure.py` (a skeleton → a drawing's routes), `hand.py` (the hand), `ink.py` (width,
 chunked polygons), `pen_dots.py` / `pen_bristles.py` (the nibs that are not one solid line),
 `proportions.py`, `drawing_marks.py`, `outlines.py` (frame/bubble routes), `smooth_curve.py`,
-`outline_cover.py`, `fills.py`, `region_fills.py`, `background.py`, `lettering.py`.
+`outline_cover.py`, `fills.py`, `region_fills.py`, `coats.py` (flat colour, glitter), `background.py`, `lettering.py`.
 `render.py` is the one entry point the CLI, MCP server and director plugin call.
 
 ## Commands
@@ -103,8 +103,8 @@ Goal: a human opens any file and edits it without learning a framework.
   these to check one-line-per-subject), after a `background` group (the id is reserved).
   `data-lines` = pen-down ink strokes of the line work; white-out, shine, fills (scribble,
   hatching, screentone) and bubble lettering are not counted; a text subject counts its letter strokes.
-- **Within a subject:** white-out, then solid blacks (scribble + shine), then hatching and
-  screentone fills in the order listed, then the line work, then lettering. Fills and
+- **Within a subject:** white-out, then solid blacks (scribble + shine), then the other
+  fills in the order listed, then the line work, then lettering. Fills and
   white-out use the paths the hand actually drew for the routes; in the one-line modes a
   fill's edges leave out the travel line leading into each route.
 - **Region fills** (`region_fills.py`): the band between two drawn edges is a polygon (edge
@@ -114,6 +114,12 @@ Goal: a human opens any file and edits it without learning a framework.
   full-panel tone (~17k dots) composes in about half a second. Defaults come from
   `[fills] hatching_* / screentone_*`; `"none"` skips a kind. `background.box` limits the
   background to a box inside the frame.
+- **Coats** (`coats.py`): `flat` and `glitter` cover a band without gaps, still in hand
+  strokes: rows (`outline_cover.coat_outline`, the white-out's own coat; a row starts before
+  its span and is cut to it, so its ends are exact), then one thin stroke along the edge.
+  Glitter adds flecks in the other colours of `palette.glitter`. `palette.spot` is the one
+  extra ink; scenes say `ink = "spot"`, never a hex colour, so a scene works in every style:
+  without a spot colour a spot flat is left out and a spot line is black.
 - **Zones:** a fill may use `area = "<route>"` (the closed route's outline, split into two
   halves that make a band) instead of `between`. A route with `draw = false` is not inked,
   not in the one-line routing and not in the white-out silhouette; the hand still runs
@@ -192,7 +198,7 @@ example. What that file does not say, because it is about the code:
   (`with_proportions`: per `part` as in `oneline2.py`, then `warp` with RNG key
   `"{seed}:{id}:warp"`), then moves each `shadow` with the feet of the drawing it `follows`.
   Nothing downstream transforms routes again.
-- A route with `ink = "white"` is its own stroke on top of the drawing's fills and lines,
+- A route with `ink = "white"` or `"spot"` is its own stroke on top of the drawing's fills and lines,
   never in a one line, not counted in `data-lines`.
 - `[canvas].size` wins over the style's `output.size`; `output.scale` comes from the style.
 

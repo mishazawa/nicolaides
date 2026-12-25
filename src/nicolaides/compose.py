@@ -7,7 +7,8 @@ all of them; see below). Within a subject the ink is laid in this order:
 1. white-out (`occlusion.mode = "whiteout"`): white strokes over the subject's silhouette,
    so the background and the subjects drawn before it don't show through;
 2. fills of a drawing (`fills`): first every solid black (scribble between two routes, then
-   shine strokes), then the hatching and screentone fills in the order they are listed;
+   shine strokes), then the other fills (hatching, screentone, flat, glitter) in the order
+   they are listed;
 3. the line work, as `continuity.mode` says:
    - `free`: every route is its own stroke, and the pen also lifts at hairpin turns
      (a route that doubles back, like a leg drawn down and up, becomes two strokes); the
@@ -34,13 +35,13 @@ all white-outs right after the background instead: subjects still hide the backg
 lines of overlapping subjects show through each other.
 
 A `tone` subject is a zone outlined by hand: the hand runs along its outline (see
-`drawing_marks.zone_edge`) and screentone or hatching is clipped to that path; the outline
+`drawing_marks.zone_edge`) and its fill is clipped to that path; the outline
 is inked (thin, `TONE_OUTLINE_WIDTH`) only with `outline = true`, and only then is it part
 of the one line.
 
 `SubjectInk.lines` (SVG `data-lines`) counts the pen-down ink strokes of a subject's line
 work: its contour routes, frame, bubble outline, shadow and an inked tone outline. White
-strokes (white-out, shine), fills (scribbles, hatching, screentone, tone zones) and the
+strokes (white-out, shine), white and spot routes, fills (tone zones included) and the
 lettering inside a bubble are not counted. A text subject has only lettering, so it counts
 its letter strokes. With `one_line_per_subject` every frame, bubble, drawing and shadow has
 `lines = 1`; with `one_line` every subject that puts ink on the line has `lines = 1`; a
@@ -59,7 +60,7 @@ from .drawing_marks import (
     drawing_cover,
     drawing_fills,
     follow_drawing,
-    grey_marks,
+    region_marks,
     joined,
     joined_details,
     route_strokes,
@@ -73,7 +74,7 @@ from .ink import ink_line, ink_segments
 from .lettering import letter_marks, letter_route, letter_strokes, text_in_box
 from .outlines import bubble_route, frame_route, frame_sides
 from .proportions import transform_routes
-from .style_types import white_color
+from .style_types import route_color, white_color
 from .scene import RESERVED_ID, canvas_size, draw_order, frame_box
 from .region_fills import outline_halves
 from .scene_types import Bubble, Drawing, Frame, Route, Scene, Shadow, Subject, Text, ToneZone
@@ -263,7 +264,7 @@ def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
             strokes = [points for points, _ in walks]
             for marks, (points, heading_for) in zip(stroke_marks, walks):
                 details = [marks[k].detail for k in heading_for]
-                ink += ink_line(points, nib, pressure, color, rng, details=details)
+                ink += ink_line(points, nib, pressure, color, rng, width=route.width, details=details)
             route_paths.append(joined(strokes))
             lines += len(strokes)
         fill_paths = list(route_paths)
@@ -278,11 +279,11 @@ def draw_drawing(drawing: Drawing, style: Style, rng: random.Random) -> Drawn:
         ]
     edges = {route.id: path for route, path in zip(drawn, fill_paths)}
     edges.update(zone_paths(routes, style.line, rng))
-    white_paths, white_ink = white_strokes(routes, style, rng)
-    edges.update(white_paths)
+    overlay_paths, overlay_ink = overlay_strokes(routes, style, rng)
+    edges.update(overlay_paths)
     cover = drawing_cover(drawing, route_paths, edges, style, rng)
     fills = drawing_fills(drawing, edges, style, rng)
-    return Drawn(cover, fills + ink + white_ink, lines)
+    return Drawn(cover, fills + ink + overlay_ink, lines)
 
 
 def in_line_work(route: Route) -> bool:
@@ -290,29 +291,30 @@ def in_line_work(route: Route) -> bool:
     return route.draw and route.ink == "black"
 
 
-def white_strokes(
+def overlay_strokes(
     routes: Sequence[Route], style: Style, rng: random.Random
 ) -> tuple[dict[str, list[Point]], list[InkPath]]:
-    """Routes with `ink = "white"`: each its own hand stroke in the white colour, laid over
-    the drawing's fills and lines (light cut into a black, a scratch, a white strand). They
-    are never part of a one line and are not counted in `lines`. Returns (paths by route id,
+    """Routes with `ink = "white"` or `"spot"`: each its own hand stroke in that colour, laid
+    over the drawing's fills and lines (light cut into a black, a pink curl, blush). They are
+    never part of a one line and are not counted in `lines`. Returns (paths by route id,
     ink)."""
     paths: dict[str, list[Point]] = {}
     ink: list[InkPath] = []
     for route in routes:
-        if not route.draw or route.ink != "white":
+        if not route.draw or route.ink == "black":
             continue
         points, heading_for = hand_walk(list(route.points), style.line, rng)
         details = [route.points[k].detail for k in heading_for]
         paths[route.id] = points
         ink += ink_line(
-            points, style.nib, style.pressure, white_color(style.palette), rng, width=route.width, details=details
+            points, style.nib, style.pressure, route_color(route.ink, style.palette), rng,
+            width=route.width, details=details,
         )
     return paths, ink
 
 
 def draw_tone(tone: ToneZone, style: Style, rng: random.Random) -> Drawn:
-    """A hand-outlined zone of screentone or hatching; the outline is inked only on request."""
+    """A hand-outlined zone of one of the region fills; the outline is inked only on request."""
     edge = zone_edge(tone.points, style.line, rng)
     marks = tone_marks(tone, edge, style, rng)
     if not tone.outline:
@@ -324,7 +326,7 @@ def draw_tone(tone: ToneZone, style: Style, rng: random.Random) -> Drawn:
 
 def tone_marks(tone: ToneZone, edge: list[Point], style: Style, rng: random.Random) -> list[InkPath]:
     a, b = outline_halves(edge)
-    return grey_marks(tone.pattern, tone, a, b, style, rng)
+    return region_marks(tone.pattern, tone, a, b, style, rng)
 
 
 def draw_shadow(shadow: Shadow, style: Style, rng: random.Random) -> Drawn:
@@ -439,7 +441,7 @@ def lettering_legs(strokes: list[list[Landmark]], style: Style, *, lead_in: bool
 def one_line_extras(
     subject: Subject, shape: list[list[Point]], edges: list[list[Point]], style: Style, rng: random.Random
 ) -> tuple[list[InkPath], list[InkPath], list[InkPath]]:
-    """(white-out, fills, white strokes on top) of a subject. White-out follows the paths of
+    """(white-out, fills, white and spot strokes on top) of a subject. White-out follows the paths of
     its legs (travel legs left out); fills use `edges`, the same paths without the travel
     into each route."""
     if isinstance(subject, Bubble):
@@ -450,10 +452,10 @@ def one_line_extras(
         routes = subject.routes
         by_id = {route.id: edge for route, edge in zip([r for r in routes if in_line_work(r)], edges)}
         by_id.update(zone_paths(routes, style.line, rng))
-        white_paths, white_ink = white_strokes(routes, style, rng)
-        by_id.update(white_paths)
+        overlay_paths, overlay_ink = overlay_strokes(routes, style, rng)
+        by_id.update(overlay_paths)
         cover = drawing_cover(subject, shape, by_id, style, rng)
-        return cover, drawing_fills(subject, by_id, style, rng), white_ink
+        return cover, drawing_fills(subject, by_id, style, rng), overlay_ink
     if isinstance(subject, ToneZone):
         edge = shape[0] if subject.outline and shape else zone_edge(subject.points, style.line, rng)
         return [], tone_marks(subject, edge, style, rng), []

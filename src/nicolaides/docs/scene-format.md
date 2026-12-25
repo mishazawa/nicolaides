@@ -9,7 +9,7 @@ name the place and suggest a fix.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `style` | string | none (the caller picks) | Built-in style id (`blind-contour`, `brush-manga`, `dotted-contour`, `book-ink`, `dry-brush`) or a `.toml` path |
+| `style` | string | none (the caller picks) | Built-in style id (`blind-contour`, `brush-manga`, `dotted-contour`, `book-ink`, `dry-brush`, `tattoo-flash`) or a `.toml` path |
 | `seed` | integer | `0` | Same seed + same scene = same drawing. Each subject gets its own RNG `"{seed}:{id}"`, so editing one subject doesn't change the others |
 | `[canvas] size` | `[w, h]` integers | style `output.size` | The coordinate space of all landmarks. Output pixels = size × style `output.scale` |
 | `[overrides]` | table | `{}` | Style keys to change for this scene, dotted: `"line.blind.drift" = 2.0`, `"background.kind" = "none"`, `"background.box" = [0, 200, 700, 990]` (background only inside that box, e.g. to keep a caption zone empty). Validated like a style file |
@@ -37,7 +37,7 @@ Later subjects are drawn on top. Change it per scene with
 |---|---|---|
 | `routes` | list of routes, required | Paths the hand moves through, in the order a hand would go |
 | `cover` | list of route ids, optional | Which outlines hide what is behind the drawing, in styles with white-out. See [Covering](#covering) |
-| `fills` | list, optional | Fills of the band between two routes of this drawing: `scribble` (solid black), `hatching` or `screentone` (grey). See [Fills](#fills) |
+| `fills` | list, optional | Fills of the band between two routes of this drawing: `scribble` (solid black), `hatching` or `screentone` (grey), `flat` (an even coat of one ink), `glitter`. See [Fills](#fills) |
 
 A **route** has an `id` (unique in the drawing), optional `part` and `side`, and exactly one
 of `points`, `spiral`, `zigzag`:
@@ -60,8 +60,12 @@ of `points`, `spiral`, `zigzag`:
   bigger or longer in this picture (an ear, an eye), draw it that way in the landmarks.
 - `ink = "white"`: the route is drawn in the style's white instead of ink, as its own
   stroke, on top of the drawing's fills and lines: a ray of light cut into a solid black, a
-  scratch, a white strand of hair. `width = 14` sets its width in px (default: the style's
-  nib width). It is never part of a one line and is not counted in `data-lines`.
+  scratch, a white strand of hair. `ink = "spot"` does the same in the style's one extra
+  colour (`palette.spot`; in a style without one the line is black). Such a route is never
+  part of a one line and is not counted in `data-lines`.
+- `width = 14`: the line's width in px (default: the style's nib width). In the one-line
+  modes it works on white and spot routes only. A wide black route with a narrower spot
+  route over the same points is a coloured tube with an outline: a ribbon, a curl, a horn.
 - `draw = false`: the route is not inked. Use it for a zone that only bounds a fill
   (`area`, below): the hand still runs along it, so the zone's edge wobbles like a cut, but
   no line shows. It is left out of the one-line routing, and it hides what is behind it
@@ -101,6 +105,8 @@ may be curved or concave. All marks are hand strokes and none of them goes outsi
 | `scribble` (default) | Solid black: back-and-forth strokes across the band, white shine strokes on top | `between` or `area` | style `fills.solid_black = "none"` |
 | `hatching` | Parallel thin strokes | `angle` (degrees, default style `fills.hatching_angle`), `gap` (px between strokes, default `fills.hatching_gap`), `cross = true` (a second pass at `angle + 90`) | style `fills.hatching = "none"` |
 | `screentone` | A grid of tiny hand-drawn dots, like manga tone | `angle` (grid rotation, default `fills.screentone_angle`, classic 45), `gap` (px between dots, default `fills.screentone_gap`), `dot` (px across a dot, default `fills.screentone_dot`), `fade = true` (dots get fewer and smaller from the start of the first route towards its end: light falloff; for an `area`, from its first point towards the point halfway round) | style `fills.screentone = "none"` |
+| `flat` | An even coat with a clean edge and no gaps | `ink = "black"` (default), `"white"` or `"spot"` | style `fills.flat = "none"`; `ink = "spot"` also in a style without `palette.spot` (the form stays white) |
+| `glitter` | A coat covered in small flecks, in the colours of `palette.glitter` | `gap` (px between flecks, default `fills.glitter_gap`), `dot` (px across a fleck, default `fills.glitter_fleck`) | style `fills.glitter = "none"` |
 
 Angles are counter-clockwise on the page: `0` horizontal, `45` = `/`, `90` vertical,
 `135` = `\`. Hatching stroke width is the style's `fills.hatching_width`. A denser tone is a
@@ -132,8 +138,8 @@ fills = [{kind = "screentone", area = "shade", gap = 4}]   # grey on the shaded 
 ```
 
 Within a drawing the ink is laid in this order: white-out (styles with `occlusion.mode =
-"whiteout"`), all `scribble` blacks (with their shine), then the `hatching` and
-`screentone` fills in the order listed, then the line work of the routes on top. Fills are
+"whiteout"`), all `scribble` blacks (with their shine), then the other
+fills in the order listed (a `flat` over `glitter` is a patch on it), then the line work of the routes on top. Fills are
 not counted in `data-lines`.
 
 ### `figure`: a person, from a skeleton
@@ -169,7 +175,7 @@ at = [640, 395]                   # where the hips go
 | `camera` | `{height, distance}` | `{height = 1.0, distance = 8.0}` | With `pose`: the viewer's eye, in heads above the hips and heads away (at least 4; nearer = stronger perspective) |
 | `hands` | table | `{detail = "auto"}` | `detail = "auto" | "mitten" | "lines" | "fingers"`, and per hand `left = {curl, shows}`, `right = {...}` |
 | `face` | bool | `true` | Eyes, nose, mouth (in profile one eye and the mouth). `false` for a bare head |
-| `hair` | `"scribble"`, `"hatching"`, `"screentone"`, `"none"` | `"scribble"` | A hairline, filled with that fill. `"none"` = bald; draw your own hair or hat as routes |
+| `hair` | `"scribble"`, `"hatching"`, `"screentone"`, `"flat"`, `"glitter"`, `"none"` | `"scribble"` | A hairline, filled with that fill. `"none"` = bald; draw your own hair or hat as routes |
 | `body` | table | `{arm = 0.32, leg = 0.56, neck = 0.45, chest = 0.9, shoulders = 1.5}` | Build, in heads: thickness of the upper arm and the thigh, width of the neck, depth of the chest seen from the side, width across the shoulders seen from the front |
 | `routes`, `fills`, `cover` | as in a `drawing` | | Your own routes in the same coordinates: clothes, a hat, what the hand holds. Drawn after the body. A closed route named in `cover` hides the body lines behind it |
 
@@ -258,7 +264,7 @@ or crossed limb while reporting high confidence.
 | `width` | number, required | Band width in px, filled with the style's `fills.shadow` (`zigzag` or `scribble`); skipped when it is `"none"` |
 | `follows` | string, optional | The id of a drawing this shadow lies under. Styles change proportions (a smaller body lifts the feet); the shadow then moves and stretches with the drawing's feet, so it stays under them in every style |
 
-### `tone`: a zone of screentone or hatching, outlined by hand
+### `tone`: a zone of one fill, outlined by hand
 
 Like a piece of tone film an artist cuts along a hand-drawn outline: grey anywhere on the
 panel (a light shaft, a wall in half-shadow, a stripe of grey across a face), not tied to
@@ -267,9 +273,10 @@ a drawing's routes.
 | Key | Type | Meaning |
 |---|---|---|
 | `points` | landmarks, required, at least 3 | The zone's outline, closed automatically. It goes through the hand, so the edge wobbles like a cut |
-| `pattern` | `"screentone"` (default) \| `"hatching"` | What fills the zone |
-| `angle`, `gap` | numbers, optional | As in a drawing fill; default from the style's `[fills]` |
-| `dot`, `fade` | optional, screentone only | As in a drawing fill. `fade` runs from the first point towards the point halfway round the outline |
+| `pattern` | `"screentone"` (default) \| `"hatching"` \| `"flat"` \| `"glitter"` | What fills the zone |
+| `angle`, `gap` | numbers, optional | As in a drawing fill of that kind; default from the style's `[fills]` |
+| `dot`, `fade` | optional, screentone (`dot` also glitter) | As in a drawing fill. `fade` runs from the first point towards the point halfway round the outline |
+| `ink` | optional, flat only | As in a drawing fill |
 | `cross` | optional, hatching only | A second pass at `angle + 90` |
 | `outline` | `true` \| `false` (default) | Ink the zone's edge as a thin line. Off: only the tone shows, like the cut edge of tone film |
 

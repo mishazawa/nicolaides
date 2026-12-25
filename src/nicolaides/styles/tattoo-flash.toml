@@ -1,0 +1,95 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Style: tattoo flash (a sheet of designs on cream paper)
+# A clean black line, white bodies, one spot colour, silver glitter, crisp blacks.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[meta]
+id = "tattoo-flash"
+name = "Tattoo flash: clean line, one spot colour, silver glitter"
+version = 1
+
+[prompt]
+description = """
+A flash sheet: separate designs scattered over cream paper, each one white inside like a sticker.
+A clean, sure line, heavier on the outside of a form and hair-thin inside it, with sharp ends.
+Three fills only: pink (the one spot colour), silver glitter and crisp solid black. Everything else stays white.
+"""
+do = [
+  "fill the sheet with several designs of different sizes, small stars and sparkles in the gaps",
+  "give every design a closed silhouette named in cover, so it is white on the cream paper",
+  "glitter for the big soft masses (hair, wings, a mane), flat pink for one or two parts, flat black for small accents",
+  "outer contours at detail 0.5, everything inside (folds, strands, fingers) at 0.7 so it is thinner",
+  "eyes are big solid black ovals with thin lashes; a face is hardly more than that",
+  "locks of hair end in sharp points and small curls",
+]
+dont = [
+  "no frame, no background, no cast shadow",
+  "no hatching or screentone for shading, no scribbled blacks",
+  "no more than one spot colour",
+]
+
+[line]
+step = 1.6
+steer = 0.24
+curvature_noise = 0.008
+landmark_error = 0.6
+overshoot = [0, 2]
+max_turn = 0.7
+
+[nib]
+kind = "taper"
+base_width = 3.4
+fine_width = 0.5           # inner lines, lashes, strands (detail >= 0.6)
+end_taper = [0.06, 0.12]
+
+[pressure]
+range = [0.75, 1.3]
+change_chance = 0.04
+smoothing = 0.05
+
+[continuity]
+mode = "free"              # no subjects_order: subjects are drawn in file order
+
+[lettering]
+height = 26
+width = 2.6
+
+[fills]
+shadow = "scribble"        # only when a scene asks for one
+solid_black = "scribble"
+scribble_spacing = 1.8
+scribble_width = 4.5
+shine_strokes = 0
+hatching = "lines"
+hatching_gap = 5
+hatching_width = 1.4
+flat = "strokes"           # an even coat of one ink, no gaps
+glitter = "flecks"         # a coat covered in flecks, colours from palette.glitter
+glitter_gap = 2.6          # px between flecks
+glitter_fleck = 2.6        # px across a fleck
+
+[weights]
+tone_outline = 0.7
+
+[occlusion]
+mode = "whiteout"
+whiteout_row = 1.8         # fine rows: white meets cream only under the line
+
+[background]
+kind = "none"
+
+[palette]
+paper = "#fdf6e6"
+ink = "#0e0d10"
+white = "#ffffff"
+spot = "#fb9fc4"           # the one extra ink: fills and routes with ink = "spot"
+glitter = ["#a9a9ae", "#86868c", "#c6c6ca", "#ececee"]  # the coat, then its flecks
+
+[texture]
+ink_edge_roughness = 0.0
+ink_breakup = 0.0
+paper_grain = 0.0
+
+[output]
+size = [1080, 1080]
+scale = 2

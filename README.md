@@ -126,8 +126,8 @@ Each style has two parts:
 | `[lettering]` | Text, which is always legible even in blind styles |
 | `[proportions]` | How far proportions may break: head and body scale, tilt, lift, and `warp`: one smooth bend of the whole drawing (`warp` px far, in bulges `warp_size` px across), so sizes and angles swim while every line still meets the lines it met. A style never singles out one part; what makes one picture's ear longer belongs in that scene's landmarks |
 | `[weights]` | Ink width of the engine's own outlines, × `nib.base_width`: `frame`, `bubble`, `tone_outline` |
-| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows; hatching and dot screentone inside a region (`hatching`, `hatching_gap`, `hatching_angle`, `hatching_width`, `screentone`, `screentone_gap`, `screentone_dot`, `screentone_angle`: the defaults for a drawing's `hatching` / `screentone` fills, `"none"` turns a kind off); white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other); a background of wind lines, hatching or screentone, optionally only inside `background.box` |
-| `[palette]`, `[texture]`, `[output]` | Paper, ink, the white of white-out and white routes (the paper colour unless `white` is set), edge roughness, dry-brush gaps, size. With `ink_edge_roughness` and `ink_breakup` both 0 the ink filter is left out, which renders several times faster |
+| `[fills]`, `[occlusion]`, `[background]` | Scribbled blacks and shadows; hatching and dot screentone inside a region (`hatching`, `hatching_gap`, `hatching_angle`, `hatching_width`, `screentone`, `screentone_gap`, `screentone_dot`, `screentone_angle`: the defaults for a drawing's `hatching` / `screentone` fills, `"none"` turns a kind off); `flat` coats and `glitter` (`glitter_gap`, `glitter_fleck`); white-out behind subjects (with `skip_hidden_lines = false` subjects hide only the background, not each other); a background of wind lines, hatching or screentone, optionally only inside `background.box` |
+| `[palette]`, `[texture]`, `[output]` | Paper, ink, the white of white-out and white routes (the paper colour unless `white` is set), `spot` (the one extra ink, for `ink = "spot"`), `glitter` (the coat, then its flecks), edge roughness, dry-brush gaps, size. With `ink_edge_roughness` and `ink_breakup` both 0 the ink filter is left out, which renders several times faster |
 
 ## Styles
 
@@ -138,6 +138,7 @@ Each style has two parts:
 | [`dotted-contour`](src/nicolaides/styles/dotted-contour.toml) | A bare outline left by a pen that dots. Dots crowd at corners and details, where the hand is slow, and spread out along long edges. No blacks, no background, contours stop before they close |
 | [`book-ink`](src/nicolaides/styles/book-ink.toml) | An old pen-and-ink book illustration on bare paper. A bold contour that swells and thins, one or two solid blacks, short hatching on small dark things |
 | [`dry-brush`](src/nicolaides/styles/dry-brush.toml) | A wide, half-dry brush pen. Every stroke is made of bristles: streaks along its length, dry gaps where the hand is fast or light, ragged ends. For hair, fur, grass and anything drawn as strokes side by side |
+| [`tattoo-flash`](src/nicolaides/styles/tattoo-flash.toml) | A flash sheet: separate designs on cream paper, white inside. A clean line, one spot colour (pink), silver glitter, crisp flat blacks |
 
 The same scene, [`examples/dog.toml`](examples/dog.toml), in the first two:
 
@@ -153,6 +154,12 @@ pose `walk`), in `book-ink`:
 <p>
 <img src="docs/examples/dog-dry-brush.png" width="300" alt="The dog in dry-brush: every stroke is streaks of bristles with dry gaps, the ears are streaky blacks">
 <img src="docs/examples/figure-book-ink.png" width="420" alt="Two figures in book-ink: a man in a hat waving, a woman walking in profile">
+</p>
+
+[`examples/flash.toml`](examples/flash.toml) in `tattoo-flash`:
+
+<p>
+<img src="docs/examples/flash-tattoo-flash.png" width="500" alt="A flash sheet on cream paper: a moth with glitter wings, a glitter snail with a pink shell, a girl with glitter hair and a pink bow, stars">
 </p>
 
 ```bash
