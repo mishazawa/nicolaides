@@ -16,7 +16,7 @@ class Route:
     points: tuple[Landmark, ...]
     part: str | None = None  # head | body | limb | eye  (which proportion transform applies)
     draw: bool = True  # False: not inked (a zone used only as a fill `area`)
-    ink: str = "black"  # black | white. White: drawn last, in palette.white, over the fills
+    ink: str = "black"  # black | white | spot. White and spot: drawn last, over the fills
     width: float | None = None  # px; None = the style's nib.base_width
 
 
@@ -25,18 +25,19 @@ class Fill:
     """A fill of the band between two routes of the same drawing (`between`), or of the
     closed zone one route outlines (`area`); exactly one of the two is set.
 
-    `kind`: "scribble" (a solid black), "hatching" or "screentone" (grey). The optional
-    values are for hatching / screentone only; None means the style's `[fills]` default.
+    `kind`: "scribble" (a solid black), "hatching" or "screentone" (grey), "flat" (an even
+    coat of `ink`) or "glitter". None means the style's `[fills]` default.
     """
 
     between: tuple[str, str] | None = None
     area: str | None = None
     kind: str = "scribble"
     angle: float | None = None  # degrees: hatching direction / screentone grid rotation
-    gap: float | None = None  # px between strokes / dots
+    gap: float | None = None  # px between strokes / dots / flecks
     cross: bool = False  # hatching: a second pass at angle + 90
-    dot: float | None = None  # screentone: px across a dot
+    dot: float | None = None  # screentone, glitter: px across a dot / a fleck
     fade: bool = False  # screentone: fewer, smaller dots towards the end of the band
+    ink: str = "black"  # flat: black | white | spot
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,7 @@ class Shadow:
 
 @dataclass(frozen=True)
 class ToneZone:
-    """A zone of screentone or hatching outlined by hand, like a cut piece of tone film.
+    """A zone of one of the region fills outlined by hand, like a cut piece of tone film.
 
     `points` outline the zone (closed automatically). The outline goes through the hand,
     so it wobbles, and the marks are clipped to that drawn outline; it is inked only when
@@ -106,12 +107,13 @@ class ToneZone:
 
     id: str
     points: tuple[Landmark, ...]
-    pattern: str = "screentone"  # screentone | hatching
+    pattern: str = "screentone"  # screentone | hatching | flat | glitter
     angle: float | None = None
     gap: float | None = None
     cross: bool = False  # hatching only
-    dot: float | None = None  # screentone only
+    dot: float | None = None  # screentone and glitter
     fade: bool = False  # screentone only: from the first point towards halfway round
+    ink: str = "black"  # flat only: black | white | spot
     outline: bool = False
     kind: Literal["tone"] = "tone"
 
@@ -161,7 +163,7 @@ class Figure:
     left_hand: Hand = Hand()
     right_hand: Hand = Hand()
     face: bool = True
-    hair: str = "scribble"  # none | scribble | hatching | screentone
+    hair: str = "scribble"  # none | scribble | hatching | screentone | flat | glitter
     body: Body = Body()
     routes: tuple[Route, ...] = ()
     fills: tuple[Fill, ...] = ()

@@ -14,6 +14,8 @@ from collections.abc import Sequence
 from .base_types import Landmark, Point
 
 SPACING = 9.0  # px between landmarks on the curve
+SMALL_SPACING = 4.0  # ... between landmarks closer than that, so a small ring is not a polygon
+SMALL_PIECES = 3
 CORNER = math.radians(75)  # a sharper turn is meant as a corner
 CLOSED = 1.0  # px: a route that ends this close to its start is a closed form
 
@@ -49,8 +51,9 @@ def neighbour(marks: Sequence[Landmark], i: int, direction: int, closed: bool) -
 
 
 def passing_landmarks(before: Landmark, start: Landmark, end: Landmark, after: Landmark) -> list[Landmark]:
-    """Landmarks about `SPACING` px apart on the curve from `start` to `end`, ends left out."""
-    pieces = int(distance(start, end) / SPACING)
+    """Landmarks about `SPACING` px apart (closer on a short piece) on the curve from `start` to `end`, ends left out."""
+    length = distance(start, end)
+    pieces = max(int(length / SPACING), min(SMALL_PIECES, int(length / SMALL_SPACING)))
     marks = []
     for k in range(1, pieces):
         t = k / pieces

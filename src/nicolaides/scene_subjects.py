@@ -32,18 +32,20 @@ from .smooth_curve import smooth_landmarks
 
 MIN_CAMERA_DISTANCE = 4.0  # heads
 PARTS = ("head", "body", "limb", "eye")
-INKS = ("black", "white")
+INKS = ("black", "white", "spot")
 ALIGNS = ("center", "left")
-FILL_KINDS = ("scribble", "hatching", "screentone")
+FILL_KINDS = ("scribble", "hatching", "screentone", "flat", "glitter")
 FILL_KEYS = {
     "scribble": ("kind", "between", "area"),
     "hatching": ("kind", "between", "area", "angle", "gap", "cross"),
     "screentone": ("kind", "between", "area", "angle", "gap", "dot", "fade"),
+    "flat": ("kind", "between", "area", "ink"),
+    "glitter": ("kind", "between", "area", "gap", "dot"),
 }
-PATTERNS = ("screentone", "hatching")
+PATTERNS = ("screentone", "hatching", "flat", "glitter")
 HAND_DETAILS = ("auto", *LEVELS)
 HAND_FACES = ("palm", "back", "none")
-HAIR = ("none", "scribble", "hatching", "screentone")
+HAIR = ("none", *FILL_KINDS)
 FIGURE_KEYS = (
     "id", "kind", "joints", "pose", "at", "camera", "head_px", "hands", "face", "hair", "body",
     "routes", "fills", "cover",
@@ -51,6 +53,8 @@ FIGURE_KEYS = (
 TONE_KEYS = {
     "screentone": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "dot", "fade"),
     "hatching": ("id", "kind", "points", "pattern", "outline", "angle", "gap", "cross"),
+    "flat": ("id", "kind", "points", "pattern", "outline", "ink"),
+    "glitter": ("id", "kind", "points", "pattern", "outline", "gap", "dot"),
 }
 
 
@@ -264,13 +268,14 @@ def parse_fill(value: Any, path: str, route_ids: list[str]) -> Fill:
 
 
 def pattern_values(table: dict[str, Any], path: str) -> dict[str, Any]:
-    """The optional hatching / screentone values of a fill or a tone zone."""
+    """The optional values of a fill or a tone zone."""
     return dict(
         angle=as_number(table["angle"], f"{path}.angle") if "angle" in table else None,
         gap=as_positive(table["gap"], f"{path}.gap") if "gap" in table else None,
         cross=as_bool(table.get("cross", False), f"{path}.cross"),
         dot=as_positive(table["dot"], f"{path}.dot") if "dot" in table else None,
         fade=as_bool(table.get("fade", False), f"{path}.fade"),
+        ink=as_choice(table.get("ink", "black"), INKS, f"{path}.ink"),
     )
 
 
