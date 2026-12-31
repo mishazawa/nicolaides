@@ -8,8 +8,8 @@
 - `drawing_cover` / `drawing_fills`: the white-out and the fills use the paths the hand
   actually drew for the routes, so a black fills exactly the band between its two inked
   edges (an inker fills between the lines on the paper, not between the landmarks).
-  `drawing_fills` lays every solid black (scribble + shine) first, then the hatching and
-  screentone fills in the order they are listed.
+  `drawing_fills` lays every solid black (scribble + shine) first, then the other fills
+  (hatching, screentone, flat, glitter) in the order they are listed.
 - `zone_paths` / `zone_edge`: routes with `draw = false` are not inked; the hand still
   runs along them (closed, firmly steered) so a fill with `area` is clipped to a wobbly,
   hand-cut zone. A `tone` subject's outline is made the same way.
@@ -24,12 +24,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from .base_types import InkPath, Landmark, Point
+from .coats import Flecks, flat_between, glitter_between
 from .fills import scribble_between, shine_strokes, whiteout
 from .hand import hand_path
 from .outline_cover import cover_outlines
 from .region_fills import Dots, Hatch, hatching_between, outline_halves, screentone_between
 from .scene_types import Drawing, Fill, Route, Shadow, Subject, ToneZone
-from .style_types import Fills, Line, Style, white_color
+from .style_types import Fills, Line, Palette, Style, route_color, white_color
 
 HAIRPIN = math.radians(125)  # free mode: the pen lifts where a route turns back more than this
 SAME_POINT = 1.0  # px: a route that starts this close to the previous end continues it
@@ -132,9 +133,9 @@ def closed_outline(drawing: Drawing) -> tuple[str, ...] | None:
 def drawing_fills(
     drawing: Drawing, paths: Mapping[str, Sequence[Point]], style: Style, rng: random.Random
 ) -> list[InkPath]:
-    """The solid blacks, then the hatching and screentone fills. `paths` maps route ids to
-    the paths the hand drew for them (zone routes with `draw = false` included)."""
-    return solid_blacks(drawing, paths, style, rng) + grey_fills(drawing, paths, style, rng)
+    """The solid blacks, then the other fills. `paths` maps route ids to the paths the
+    hand drew for them (zone routes with `draw = false` included)."""
+    return solid_blacks(drawing, paths, style, rng) + region_fills(drawing, paths, style, rng)
 
 
 def solid_blacks(
@@ -155,24 +156,24 @@ def solid_blacks(
     return result
 
 
-def grey_fills(
+def region_fills(
     drawing: Drawing, paths: Mapping[str, Sequence[Point]], style: Style, rng: random.Random
 ) -> list[InkPath]:
-    """Hatching and screentone fills, in the order listed."""
+    """Every fill but the scribbles, in the order listed."""
     result: list[InkPath] = []
     for fill in drawing.fills:
-        if fill.kind in ("hatching", "screentone"):
+        if fill.kind != "scribble":
             a, b = band_edges(paths, fill)
-            result += grey_marks(fill.kind, fill, a, b, style, rng)
+            result += region_marks(fill.kind, fill, a, b, style, rng)
     return result
 
 
-def grey_marks(
+def region_marks(
     pattern: str, values: Fill | ToneZone, a: Sequence[Point], b: Sequence[Point], style: Style,
     rng: random.Random,
 ) -> list[InkPath]:
-    """Hatching or screentone in the band between `a` and `b`; nothing when the style says
-    `fills.hatching = "none"` / `fills.screentone = "none"`."""
+    """One region fill in the band between `a` and `b`; nothing when the style turns that
+    kind off (`fills.hatching = "none"` and so on)."""
     ink = style.palette.ink
     if pattern == "hatching" and style.fills.hatching != "none":
         hatch = resolved_hatch(values, style.fills)
@@ -180,7 +181,18 @@ def grey_marks(
     if pattern == "screentone" and style.fills.screentone != "none":
         dots = resolved_dots(values, style.fills)
         return screentone_between(a, b, dots, style.nib, style.pressure, ink, style.line, rng)
+    if pattern == "flat" and style.fills.flat != "none" and has_ink(values.ink, style.palette):
+        return flat_between(a, b, route_color(values.ink, style.palette), style.line, rng)
+    if pattern == "glitter" and style.fills.glitter != "none":
+        flecks = resolved_flecks(values, style.fills)
+        return glitter_between(a, b, flecks, style.palette.glitter, style.line, rng)
     return []
+
+
+def has_ink(ink: str, palette: Palette) -> bool:
+    """Whether a flat of this ink can be laid. Without a spot colour a spot flat is left out,
+    so the form stays paper: a pink skirt must not turn into a black one."""
+    return ink != "spot" or palette.spot is not None
 
 
 def band_edges(paths: Mapping[str, Sequence[Point]], fill: Fill) -> tuple[list[Point], list[Point]]:
@@ -228,6 +240,13 @@ def resolved_dots(values: Fill | ToneZone, fills: Fills) -> Dots:
         gap=fills.screentone_gap if values.gap is None else values.gap,
         dot=fills.screentone_dot if values.dot is None else values.dot,
         fade=values.fade,
+    )
+
+
+def resolved_flecks(values: Fill | ToneZone, fills: Fills) -> Flecks:
+    return Flecks(
+        gap=fills.glitter_gap if values.gap is None else values.gap,
+        size=fills.glitter_fleck if values.dot is None else values.dot,
     )
 
 

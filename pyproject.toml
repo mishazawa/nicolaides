@@ -1,6 +1,6 @@
 [project]
 name = "nicolaides"
-version = "0.3.0"
+version = "0.4.0"
 description = "Headless drawing engine for AI agents: every mark is made by a simulated hand."
 readme = "README.md"
 license = "MIT"

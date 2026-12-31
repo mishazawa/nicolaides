@@ -238,6 +238,12 @@ def test_one_line_fills_ignore_the_travel_between_routes():
     assert dots > 0.85 * free_dots
 
 
+def test_blind_contour_ships_without_hatching():
+    style = load_style("blind-contour")
+    only = '{kind = "hatching", between = ["top", "bottom"]}'
+    assert len(drawing_ink(scene(only), style).paths) == len(drawing_ink(scene(""), style).paths)
+
+
 @pytest.mark.parametrize("key", ["fills.hatching", "fills.screentone"])
 def test_none_skips_the_fill_kind(key):
     style = load_style("brush-manga")
@@ -264,6 +270,14 @@ NEW_KEYS = {
 @pytest.mark.parametrize("key", sorted(NEW_KEYS))
 def test_every_new_fills_key_changes_the_drawing(style_id, key):
     style = load_style(style_id)
+    kind = key.split(".")[1].split("_")[0]
+    on = {"hatching": "lines", "screentone": "dots"}[kind]
+    if getattr(style.fills, kind) == "none":  # a style may ship a kind off (blind-contour: no hatching)
+        if key == f"fills.{kind}":
+            changed = apply_overrides(style, {key: on})
+            assert fingerprint(list(drawing_ink(scene(), changed).paths)) != fingerprint(list(drawing_ink(scene(), style).paths))
+            return
+        style = apply_overrides(style, {f"fills.{kind}": on})
     changed = apply_overrides(style, {key: NEW_KEYS[key]})
     assert changed != style
     assert fingerprint(list(drawing_ink(scene(), changed).paths)) != fingerprint(list(drawing_ink(scene(), style).paths))
