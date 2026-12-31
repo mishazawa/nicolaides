@@ -12,8 +12,9 @@ for the idea and the style format.
 schema is the dataclasses in `src/nicolaides/style_types.py`); the scene format in
 `src/nicolaides/docs/scene-format.md`, the single reference for it (the CLI, the MCP server
 and both plugins' instructions point there, so a format change is documented there only);
-`docs/dog-one-line.png` is the prototype's reference picture; `prototypes/` holds throwaway
-experiments.
+`docs/dog-one-line.png` is the prototype's reference picture; `examples/*.toml` are the
+README's scenes (pictures in `docs/examples/`; `tests/test_examples.py` renders each in its
+own style); `prototypes/` holds throwaway experiments.
 
 Pipeline: `scene.py` (load, draw order) → `compose.py` (per subject: white-out, fills,
 line work, lettering; the `one_line` mode) → `svg_document.py` → `png.py`. `compose.py`
@@ -33,6 +34,8 @@ uv run pytest                             # all tests
 uv run pytest tests/test_x.py::test_name  # one test
 uv run nicolaides render examples/dog.toml --style brush-manga --seed 7 -o out.png
 uv run nicolaides styles                  # list built-in styles
+uv run nicolaides style brush-manga       # a style's prompt text, Limits: line and TOML
+uv run nicolaides scene-format            # the scene format reference
 uv run nicolaides check src/nicolaides/styles/blind-contour.toml
 uv run nicolaides joints photo.jpg        # optional (uv sync --extra photo): a person's joints as a figure subject
 uv run nicolaides-mcp                     # MCP server on stdio (tools: list_styles, get_style,
@@ -263,8 +266,8 @@ Port, don't reinvent — these algorithms were validated on rendered images:
 
 ## Workflow
 
-- After any change that affects rendering, render `examples/dog.toml` in both styles and look
-  at the PNGs. Acceptance: `blind-contour` resembles `docs/dog-one-line.png`; `brush-manga`
+- After any change that affects rendering, render `examples/dog.toml` in `blind-contour` and
+  `brush-manga` (and in any style the change touches) and look at the PNGs. Acceptance: `blind-contour` resembles `docs/dog-one-line.png`; `brush-manga`
   resembles the `brushonly.py` output (black scribbled ears with shine strokes, wind-line
   background, nothing shows through).
 - Small commits, tests green.

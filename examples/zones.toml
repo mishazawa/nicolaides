@@ -1,0 +1,42 @@
+# Tone zones: grey drawn by hand inside an area, as in a printed comic.
+#   nicolaides render examples/zones.toml -o zones.png
+# Left: a light shaft of dot screentone that fades out (a `tone` subject with `fade`).
+# Top right: a cross-hatched `tone` zone with its outline drawn.
+# Bottom right: a pot hatched inside its own outline (`area = "body"`), with a screentone
+# shade in a `draw = false` route: the zone's edge wobbles but is not inked.
+
+style = "brush-manga"
+seed = 2
+[canvas]
+size = [700, 700]
+[overrides]
+"background.kind" = "none"
+
+[[subjects]]
+id = "frame"
+kind = "frame"
+
+[[subjects]]
+id = "shaft"
+kind = "tone"
+points = [[80, 60], [200, 60], [420, 640], [260, 640]]
+fade = true
+gap = 5
+
+[[subjects]]
+id = "blob"
+kind = "tone"
+pattern = "hatching"
+cross = true
+outline = true
+points = [[450, 80], [620, 100], [640, 260], [560, 200], [470, 280], [430, 180]]
+
+[[subjects]]
+id = "pot"
+kind = "drawing"
+routes = [
+  {id = "body", points = [[420, 380], [600, 380], [630, 500], [580, 620], [450, 620], [400, 500], [420, 380]]},
+  {id = "shade", draw = false, points = [[560, 390], [620, 500], [570, 610], [520, 600], [560, 500]]},
+  {id = "rim", points = [[410, 380], [610, 380]]},
+]
+fills = [{kind = "screentone", area = "shade", gap = 4, dot = 3}, {kind = "hatching", area = "body", angle = 0, gap = 8}]

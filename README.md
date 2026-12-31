@@ -13,7 +13,7 @@ The name comes from Kimon Nicolaïdes (*The Natural Way to Draw*) and his blind-
 exercises: you draw without looking at the paper, the pen never leaves it, and the
 proportions drift.
 
-> **Status: early, but it draws.** The hand, both built-in styles, the scene format, the CLI,
+> **Status: early, but it draws.** The hand, the six built-in styles, the scene format, the CLI,
 > the MCP server and the reminiscor-director plugin work end to end. The picture on the
 > right is the prototype the engine was ported from; the engine's own output is under
 > [Styles](#styles).
@@ -64,7 +64,8 @@ at = [400, 395]
 ```
 
 `nicolaides joints photo.jpg` reads the joints from a photo with MediaPipe. It is optional:
-`pip install 'nicolaides[photo]'`, and download the pose model once (the command says
+`uv tool install 'nicolaides[photo] @ git+https://github.com/mishazawa/nicolaides'`
+(or `pip install 'nicolaides[photo]'`), and download the pose model once (the command says
 how). The engine itself never needs it. The result is a first guess: render it and look.
 
 ### MCP server (Claude draws)
@@ -160,6 +161,17 @@ pose `walk`), in `book-ink`:
 
 <p>
 <img src="docs/examples/flash-tattoo-flash.png" width="500" alt="A flash sheet on cream paper: a moth with glitter wings, a glitter snail with a pink shell, a girl with glitter hair and a pink bow, stars">
+</p>
+
+Two more scenes in `brush-manga`: [`examples/petinoh.toml`](examples/petinoh.toml), the
+Czechoslovak five-legger (scribbled blacks, screentone and cross-hatching in `area` zones, a
+bubble, a caption with diacritics), and [`examples/zones.toml`](examples/zones.toml), grey
+drawn by hand inside an area (a fading light shaft, a cross-hatched `tone` zone, a pot with
+a hatched body and a screentone shade):
+
+<p>
+<img src="docs/examples/petinoh-brush-manga.png" width="420" alt="A five-legged creature in a beret with a big black moustache, five black boots, a beer mug, a flag for a tail, saying AHOJ!, captioned CESKOSLOVENSKY PETINOH">
+<img src="docs/examples/zones-brush-manga.png" width="300" alt="Tone zones: a fading dot-screentone light shaft, a cross-hatched blob, a pot with horizontal hatching and a screentone shade">
 </p>
 
 ```bash
