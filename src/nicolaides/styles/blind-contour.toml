@@ -25,7 +25,7 @@ do = [
 dont = [
   "no geometric primitives, no symmetry, no mirrored parts",
   "no connecting lines between different subjects",
-  "no solid blacks: shade with zigzags, hatching or screentone made by the same hand",
+  "no solid blacks and no hatching: shade with zigzags or screentone made by the same hand",
 ]
 
 # ── the hand: how a single line moves ───────────────────────────────────────
@@ -84,8 +84,8 @@ warp_size = 260            # px across one bulge of the bend
 [fills]
 shadow = "zigzag"          # zigzag | scribble | none
 solid_black = "none"       # this style keeps everything line-only
-hatching = "lines"         # hatching is line work too: lines | none
-hatching_gap = 6           # px between strokes: open, airy hatching
+hatching = "none"          # off: hatching fights the blind line here (a scene may turn it on: lines | none)
+hatching_gap = 6           # px between strokes, used only when a scene turns hatching on
 hatching_angle = 45        # degrees, counter-clockwise on the page: 45 = "/", 135 = "\"
 hatching_width = 1.6       # chisel nib: thinner along the nib angle, thicker across it
 screentone = "dots"        # dots | none

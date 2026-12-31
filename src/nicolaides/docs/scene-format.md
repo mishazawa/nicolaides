@@ -111,6 +111,8 @@ may be curved or concave. All marks are hand strokes and none of them goes outsi
 Angles are counter-clockwise on the page: `0` horizontal, `45` = `/`, `90` vertical,
 `135` = `\`. Hatching stroke width is the style's `fills.hatching_width`. A denser tone is a
 smaller `gap` or a bigger `dot`; dark grey is `cross = true` hatching. Other keys are an error.
+`blind-contour` ships with `fills.hatching = "none"`: hatching fights its blind line, so
+shade there with screentone or zigzag shadows (an `[overrides]` `"fills.hatching" = "lines"` turns it back on).
 
 ```toml
 [[subjects]]
