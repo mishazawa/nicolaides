@@ -94,7 +94,7 @@ def apply_overrides(style: Style, overrides: dict[str, Any]) -> Style:
         raise StyleError(f"override: {exc}") from exc
 
 
-POSITIVE_KEYS = ("hatching_gap", "hatching_width", "screentone_gap", "screentone_dot")
+POSITIVE_KEYS = ("hatching_gap", "hatching_width", "screentone_gap", "screentone_dot", "glitter_gap", "glitter_fleck")
 
 
 def checked(style: Style) -> Style:
@@ -103,6 +103,8 @@ def checked(style: Style) -> Style:
         value = getattr(style.fills, key)
         if value <= 0:
             raise StyleError(f"fills.{key}: must be greater than 0, got {value}")
+    if not style.palette.glitter:
+        raise StyleError("palette.glitter: needs at least one colour (the coat, then its flecks)")
     box = style.background.box
     if box is not None and (box[0] >= box[2] or box[1] >= box[3]):
         raise StyleError(f"background.box: expected [x0, y0, x1, y1] with x0 < x1 and y0 < y1, got {list(box)}")

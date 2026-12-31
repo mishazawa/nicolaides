@@ -125,6 +125,10 @@ class Fills:
     screentone_gap: float = 6.0  # px between dots
     screentone_dot: float = 3.2  # px across a dot
     screentone_angle: float = 45.0  # grid rotation, degrees
+    flat: str = choice("strokes", "strokes", "none")  # an even coat of one ink, no gaps
+    glitter: str = choice("flecks", "flecks", "none")  # a coat covered in flecks, colours from palette.glitter
+    glitter_gap: float = 3.0  # px between flecks
+    glitter_fleck: float = 2.4  # px across a fleck
 
 
 @dataclass(frozen=True)
@@ -157,11 +161,23 @@ class Palette:
     paper: str = "#fbfaf6"
     ink: str = "#141414"
     white: str | None = None  # colour of white-out, shine and white routes; None = the paper
+    spot: str | None = None  # the one extra ink besides black (`ink = "spot"`); None = the style has none
+    glitter: tuple[str, ...] = ("#a3a3a8", "#7d7d83", "#c9c9cd", "#f4f4f4")  # the coat, then its flecks
 
 
 def white_color(palette: Palette) -> str:
     """The colour of white-out, shine strokes and white routes: `palette.white`, else the paper."""
     return palette.paper if palette.white is None else palette.white
+
+
+def route_color(ink: str, palette: Palette) -> str:
+    """The colour of a route's `ink`. A spot line in a style without a spot colour is black:
+    the line itself must not disappear."""
+    if ink == "white":
+        return white_color(palette)
+    if ink == "spot" and palette.spot is not None:
+        return palette.spot
+    return palette.ink
 
 
 @dataclass(frozen=True)
